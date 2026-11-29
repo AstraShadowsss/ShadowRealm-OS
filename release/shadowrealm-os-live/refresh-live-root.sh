@@ -17,6 +17,7 @@ if test -e "$root/usr/sbin/policy-rc.d"; then cp -a "$root/usr/sbin/policy-rc.d"
 printf '#!/bin/sh\nexit 101\n' > "$root/usr/sbin/policy-rc.d";chmod 755 "$root/usr/sbin/policy-rc.d"
 for part in dev sys; do mount --rbind "/$part" "$root/$part";mount --make-rslave "$root/$part";done
 mount -t proc proc "$root/proc"
+rm -f -- "$root/etc/resolv.conf"
 cp -L /etc/resolv.conf "$root/etc/resolv.conf"
 export DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8
 sed -i "s/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/" "$root/etc/locale.gen"

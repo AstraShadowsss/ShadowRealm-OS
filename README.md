@@ -6,7 +6,7 @@ A Debian 13 desktop with its own look, built around Xfce and a set of small, int
 
 **2026.11 beta 1 | AMD64 | live desktop and installer**
 
-![ShadowRealm-OS desktop](screenshots/desktop.png?v=20261123b)
+![ShadowRealm-OS desktop](screenshots/desktop.png?v=20261129)
 
 ShadowRealm-OS keeps the familiar Linux desktop: applications, files, a terminal and a package manager. Its custom panel, dock, widgets and Control Center bring the everyday controls together. Twelve coordinated palettes, eight branded styles and four Professional accents, range from Neon and Hacker to White, Silver & Gold and a quieter Professional theme. Wallpapers can be changed separately.
 
@@ -57,7 +57,7 @@ The first-run summary covers installed software, session services, network acces
 
 A familiar shell with live system information, adjustable text and desktop-matched colors.
 
-![Terminal on the current desktop](screenshots/terminal-current.png?v=20261127tabs)
+![Terminal on the current desktop](screenshots/terminal-current.png?v=20261129)
 
 ### Control Center
 

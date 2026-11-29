@@ -8,14 +8,14 @@ case "$root" in /var/tmp/shadowrealm-os-iso-build/chroot|/mnt/shadowrealm-build/
 test "$(id -u)" = 0
 test -L "$root/etc/os-release"
 cmp "$root/etc/os-release" "$root/usr/lib/os-release"
-mountpoint -q /mnt/shadowrealm-build || { echo "Mount the ext4 release scratch volume first." >&2; exit 2; }
+mountpoint -q /mnt/shadowrealm-build || { echo "Mount the release scratch volume first." >&2; exit 2; }
 test ! -e "$out";test ! -e "$out.partial"
 ! findmnt -rn -o TARGET | grep -F "$root/" >/dev/null
 work=$(mktemp -d -p /mnt/shadowrealm-build iso-stage.XXXXXXXX)
 mkdir -p "$work/live" "$work/isolinux" "$work/boot/grub"
 for name in shadowrealm-os-desktop shadowrealm-os-terminal shadowrealm-os-panel shadowrealm-os-security shadowrealm-os-artwork shadowrealm-os-installer-settings shadowrealm-os-experience shadowrealm-os-messenger; do
  expected=0.2.0
- case "$name" in shadowrealm-os-installer-settings) expected=0.2.6;; shadowrealm-os-desktop) expected=0.2.31;; shadowrealm-os-artwork) expected=0.2.25;; shadowrealm-os-terminal) expected=0.2.4;; shadowrealm-os-panel) expected=0.2.1;; shadowrealm-os-security) expected=0.2.1;; shadowrealm-os-messenger) expected=0.1.1;; esac
+ case "$name" in shadowrealm-os-experience) expected=0.2.1;; shadowrealm-os-installer-settings) expected=0.2.6;; shadowrealm-os-desktop) expected=0.2.32;; shadowrealm-os-artwork) expected=0.2.26;; shadowrealm-os-terminal) expected=0.2.5;; shadowrealm-os-panel) expected=0.2.1;; shadowrealm-os-security) expected=0.2.1;; shadowrealm-os-messenger) expected=0.1.2;; esac
  test "$(dpkg-query --admindir="$root/var/lib/dpkg" -W -f='${Version}' "$name")" = "$expected"
 done
 test "$(dpkg-query --admindir="$root/var/lib/dpkg" -W -f='${Version}' shadow-solitaire)" = 0.2.2-1
