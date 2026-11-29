@@ -1,5 +1,11 @@
 # Release notes
 
+## Stable widget layouts (2026-11-29)
+
+- Keep existing widgets at their saved size and position when another is enabled or hidden. Additional widgets find free space without shrinking the whole group.
+- Preserve independent dragging and resizing. Make the global size setting apply consistently and avoid cumulative size/position drift after resolution changes.
+- Package the layout repair as desktop 0.2.34.
+
 ## Firewall widget and light-theme controls (2026-11-29)
 
 - Show active inbound allow ports in the Shadow Shield widget, with protocol names and a complete tooltip. Read effective nftables rules without changing them; mark source-restricted rules and distinguish inactive enforcement.

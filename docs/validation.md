@@ -18,6 +18,8 @@ Messenger's optimized build and four default native tests passed. Eight addition
 
 The firewall summary passed tests for TCP/UDP ports, ranges, anonymous and named sets, restricted rules, DHCP and the absence of service-port rules. The installed reference reported its existing restricted SSH allow rule from nftables; this check changed no firewall rules. Terminal 0.2.6 restored readable toolbar labels in White, Silver & Gold.
 
+Widget activation was reproduced moving an existing card from 1077/67 at 191x106 to 1097/67 at 171x95. With the layout repair, enabling all eight cards preserved existing rectangles. Live pointer dragging and resizing affected only the selected card; hide/show, 70–100% size changes and a 1024x768 → 1920x1080 → 1280x800 round trip passed. The original selection and layout were restored. The standalone placement regression also passed eight-card and crowded-screen cases.
+
 ## Release gate
 
 A newly assembled r5 ISO must pass the image inspection scripts and clean ordinary and encrypted installations before publication. Check account login, disk unlock, GRUB, desktop startup, restart/media removal and installed services. Earlier candidate observations do not certify a replacement image.
