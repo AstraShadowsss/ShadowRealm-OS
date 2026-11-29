@@ -226,27 +226,46 @@ def custom_icon_names(home):
     return protected
 
 
+def link_managed_programs(home, payload):
+    """Migrate unchanged packaged copies; preserve edited scripts and custom links."""
+    programs = home / ".local/share/shadow-link/bin"
+    programs.mkdir(parents=True, exist_ok=True)
+    if not programs.resolve().is_relative_to(home.resolve()):
+        return
+    try:
+        history = json.loads((payload / "managed-runtime-hashes.json").read_text())
+    except (OSError, ValueError):
+        history = {}
+    for source in (payload / "runtime/bin").iterdir():
+        if not source.is_file():
+            continue
+        target = programs / source.name
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            continue
+        if target.is_file():
+            data = target.read_bytes()
+            digest = hashlib.sha256(data).hexdigest()
+            known = {hashlib.sha256(source.read_bytes()).hexdigest(), *history.get(source.name, [])}
+            if data and digest not in known:
+                if source.name != "shadow-link":
+                    continue
+                backup = home / ".local/state/shadowrealm-os/runtime-backups" / (digest + "-shadow-link")
+                backup.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                copy_file_default(target, backup)
+        temporary = programs / ("." + source.name + ".managed-new")
+        temporary.unlink(missing_ok=True)
+        try:
+            temporary.symlink_to(source)
+            os.replace(temporary, target)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
 def _provision_unlocked(home, payload=PAYLOAD, system_share=Path("/usr/share")):
     base = home / ".local/share/shadow-link"
     cfg = home / ".config/shadowrealm-os"
     marker = home / ".local/state/shadowrealm-os/desktop-defaults-v1"
-    # Managed code is shared and replaced atomically by dpkg on upgrades.
-    # Existing custom regular files are deliberately left for explicit migration.
-    programs = base / "bin"
-    programs.mkdir(parents=True, exist_ok=True)
-    # An older runtime wrote a split "shadow-link" wrapper and menu binaries
-    # here as regular files.  They shadow the package launcher, so replace that
-    # known runtime file when upgrading; unrelated custom files stay untouched.
-    legacy_launchers = {"shadow-link"}
-    for source in (payload / "runtime/bin").iterdir():
-        target = programs / source.name
-        if not source.is_file():
-            continue
-        if os.path.lexists(target):
-            if not (source.name in legacy_launchers and target.is_file() and not target.is_symlink()):
-                continue
-            target.unlink()
-        target.symlink_to(source)
+    link_managed_programs(home, payload)
     # Package-owned assets have a separate version from user settings. Refresh
     # only shipped filenames; never replace unrelated user wallpapers or icons.
     asset_marker = home / ".local/state/shadowrealm-os/icon-catalog-v10"

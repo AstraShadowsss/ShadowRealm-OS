@@ -1,0 +1,121 @@
+{
+  "local-file-search.py": [
+    "bed4eea3d0c8d8809909003c7188d06cb24f548d2b3e7aa23996e15ddc7e794e",
+    "d71ad8656991c59bbfa4fe4fc41e7c520dcad3f716dbb71e14e3c50135fc4c42"
+  ],
+  "shadow-account": [
+    "7409ca2f5d6042b67e55aa0db9c60d941d5cb436538c1be37c7ebb6efb57a5d3",
+    "e76f1b117cade2c9ed7e176b7ec3b380cc5a2cea9cf2229c2ed723f92a32a692"
+  ],
+  "shadow-appearance": [
+    "07da9f213c8b3f496e2db774efde0f7a199dfd3e71b30483afe639a58d034a4a",
+    "e32bcb664d1110e3c4a2e8a7428fcce5a14da85cb67e247a52615c27d30ad7be"
+  ],
+  "shadow-appearance-apply": [
+    "15582b358d2426c1eda60b6da28b3cedfc86d7e453b893cfe05714734c58fe61",
+    "b8c06242ce902c484190285c9098ae447bcfe681382d7f69fdc78fe79f62479c"
+  ],
+  "shadow-audio-panel": [
+    "2e21803b9eb534d560ff2630ff190bb9f88d15a37f57f746ee55c3be0790ee8d",
+    "b5addb4ccba8f17c16bfc5298ec65812e054c0c15478b83b48b8706b9baa1d74"
+  ],
+  "shadow-backgrounds": [
+    "8cc83a5699d5007c47b8b88d686fc6edf382c79216f72e0fe370b1a78be0f18f"
+  ],
+  "shadow-browser": [
+    "bef5e27a4184713e6124a2e70c5f97d4bfed95211ded57e8e76843eb135f9788",
+    "f01f623d48e25fd6440b304c50a400e7be7d5e6914f7c003ebbae18cf28caecc"
+  ],
+  "shadow-dock-settings": [
+    "57093a3363031632103de40d877d9a23088a177be377cf54be026361b4d34dfe",
+    "8d66f55eb9cae91e792dba9cd15c6fbca0457eeaefcd7a02a80a252826d1c749"
+  ],
+  "shadow-files": [
+    "8c54c0648828e1ee01cd13a11ad8c97fb1e9de5dc844ae35713241b7a3631366"
+  ],
+  "shadow-first-run": [
+    "1125a846460feb0474be7a16aed52ce28015c77ec90f5b2b39f61d1cc5eae0ce",
+    "d846381d08a0936efb658fa4735aa238647757c3941e339122fa3f01ae61580f"
+  ],
+  "shadow-link": [
+    "06c007cadc062348d110f785dcde57d9568083dd3ad1cfed98f9a3eff3ec1aed",
+    "36e1866a7b3f88999e53e240faf7fe75eae72531b82722e9e45342a610ac6439",
+    "f89876aa14c3a06768f468c839f7775a520d7d4969673f382e10b116868b5f83"
+  ],
+  "shadow-notes": [
+    "6c260ff80d8b405fdfa259fa35e4564a61281fa9577ea28dce4621ff5bcd0d32"
+  ],
+  "shadow-screenshot": [
+    "3f6f9d21161b0a39e6d34836f0f03a7ba1d36f0aaa36eddca3484b07f88b903c"
+  ],
+  "shadow-software": [
+    "1ed4431eadacec17fbef365f748f4bae29c87d89e71d9f63a183ee8fb89c943c",
+    "4a6df911e082d6a5ad688ba8a872e889242e4a50f118e93b7a653f485d775cfe"
+  ],
+  "shadow-system-panels": [
+    "79311eb7d1b4dfb78484bd8d93e5c402991a8d3c04c0f41f9edba62c218c87d3",
+    "7a94dbf9f96e5a192610c0e2fe900bcb0c9181e34b0e246d4b687cc923f72072",
+    "ced8f6b5a12223cfb8d90fb22ce99c05644cc2ad219c6f5715fe0c400946976d"
+  ],
+  "shadow-terminal": [
+    "b10084861c75e4df1ac5d4ca78e71e83346dbb6ea2f3d719e32a7fd398197073"
+  ],
+  "shadow-trash": [
+    "6c444e85b5437ea4c9f0f6a20f8834bdab86e4accc2aa4252b2e85d6c8ab7324"
+  ],
+  "shadow-weather.py": [
+    "37980a26f2633a86e6232c5ce6c01cfa955807d6c26b9b2ccf8a388ab91c529f"
+  ],
+  "shadow-xfce-session": [
+    "1b0e7bd9aafb9727f69f0b9748e0fee0a5df2045bc1f891463405185fe385001",
+    "c3f09af579ef27f08d9e3d49d66449a18db7c56fec6575729ad2b04a708d176c"
+  ],
+  "shadow_account_preflight.py": [
+    "1b1b8f66d88533d1998c890c2b25891167643e23eb7899185640f8efc5f8dac0"
+  ],
+  "shadow_airplane.py": [
+    "f894dd368ac39495a1822536d1f9a0b187fa2619727eb5112776735d476f5bf0"
+  ],
+  "shadow_appearance_desktop.py": [
+    "34ea0701dc088a88f03c7aadbda2dc2c091ded160167ac2afbca0bae7fdd5040",
+    "b4c892eb87fd2e6a8f9f40b0384e712965cf0b947d4dbfcca77b78d2b641b01a"
+  ],
+  "shadow_display_scale.py": [
+    "709a9f66e55b31424965ed20893b888ae77fbea925e7a32711a58a07e06aab99"
+  ],
+  "shadow_dock_layout.py": [
+    "401725150eeb669c73bb2efae45ee628b5d94660c2f58ca76c1e6416688887ba"
+  ],
+  "shadow_effects.py": [
+    "33a43b8888d1a3a400b349b665fdb430a383f46a05839a3d1539be55384a3ab4",
+    "d0fff459fc6c17f55b0be3ce5c94fd2352a9224acf6484e5c573accde4407e68",
+    "d87d672119708a3194193f7698d577fa3ee74e693e9c02482aa98182473449af"
+  ],
+  "shadow_flatpak_exports.py": [
+    "3ed3c182e91e3dfc606ead2d500927d7e8756bd0429a87c73261a7ba4130b592"
+  ],
+  "shadow_icon_style.py": [
+    "2e59f932cb8decc997a5b0197647405806245d6e28636f446c485d099aff5765",
+    "2f4f564856a32af8d75168a10c228d171a1241dc5efa56d4d94467f32183cf4d"
+  ],
+  "shadow_network_tools.py": [
+    "0b0c777114115da10e13dd0f824015e99b95e0fc20be018ca7c92edbc51afa74",
+    "843d8d46a645bcb018ec9e8d76471fb04b0bdbf8342a9b70b92c43d42f2f33db",
+    "993ba2f72c46cac12df3e62b0667f99f225a899ad5e01596d40fdbad30d3575b"
+  ],
+  "shadow_palette.py": [
+    "7016ddf05b0ed72390fa4f70ce59990bc7405b762caa6bd3130746b931bffbc7",
+    "bc846bbbfc267fd8762f512e0e5c4d1e76b391433c0adda14d76b81b7fc7ebda"
+  ],
+  "shadow_shortcut_icons.py": [
+    "11914df5f926a2a7a039472eea00ee3df29b7f445e5ea06ed683be0f7b7d225c"
+  ],
+  "shadow_whole_theme.py": [
+    "638baa96037dcc6a78ecc7e9da7cfc0871361645af1411ed29f9a5ad0c0b0a4f",
+    "6e80f6bc726b3df18bf214b0e70a528666b22636f948eb90febc39f25bd6be9d",
+    "ed56e501d309a45f580edeafd53d7df198a38a4549321d56c8174d6e8170a755"
+  ],
+  "wallpaper-collections.json": [
+    "aff69f167591515d67921caf6be7d89daffc20b045b6a6f5678bf8cb2be7e056"
+  ]
+}

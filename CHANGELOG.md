@@ -1,5 +1,10 @@
 # Release notes
 
+## Managed runtime upgrades (2026-11-29)
+
+- Migrate unchanged helper copies from earlier packaged desktops to shared package-managed programs. Preserve custom edited scripts and custom links; keep a backup when replacing a legacy split launcher.
+- Ensure older installations use the updated helper code after the desktop refresh. Package the migration as desktop 0.2.35.
+
 ## Stable widget layouts (2026-11-29)
 
 - Keep existing widgets at their saved size and position when another is enabled or hidden. Additional widgets find free space without shrinking the whole group.

@@ -57,6 +57,7 @@ with tempfile.TemporaryDirectory(prefix='shadowrealm-os-packages-',dir=os.enviro
  seed_branding(root,src)
  run('tar','-xzf',str(src/'shadowrealm-os-desktop-defaults-source.tar.gz'),'-C',str(root))
  write(root,'usr/share/shadowrealm-os/desktop/runtime-version',desktop_version+'\n')
+ shutil.copyfile(src/'managed-runtime-hashes.json',root/'usr/share/shadowrealm-os/desktop/managed-runtime-hashes.json')
  walls=root/'usr/share/shadowrealm-os/desktop/wallpapers';walls.mkdir(parents=True,exist_ok=True)
  run('tar','-xzf',str(src/'shadowrealm-os-walker-wallpapers.tar.gz'),'-C',str(walls))
  from theme_variants import build_variants
