@@ -1,0 +1,65 @@
+#!/usr/bin/python3
+"""Summarize effective inbound TCP/UDP accept rules without changing nftables."""
+import json, subprocess
+
+def port_values(value, sets):
+    if isinstance(value, int) and 1 <= value <= 65535:return [str(value)]
+    if isinstance(value, str) and value.startswith('@'):
+        return port_values({'set': sets.get(value[1:], [])}, sets) if value[1:] in sets else None
+    if isinstance(value, dict):
+        if 'range' in value:
+            bounds=value['range']
+            if len(bounds)==2 and all(isinstance(n,int) and 1<=n<=65535 for n in bounds) and bounds[0]<=bounds[1]:
+                return [f'{bounds[0]}-{bounds[1]}']
+        if 'set' in value:
+            result=[]
+            for item in value['set']:
+                part=port_values(item,sets)
+                if part is None:return None
+                result.extend(part)
+            return result
+    return None
+
+def summarize(document):
+    entries=document.get('nftables',[])
+    sets={entry['set']['name']:entry['set'].get('elem',[]) for entry in entries if 'set' in entry}
+    ports=set();restricted=False;dhcp=False;unknown=False
+    for entry in entries:
+        rule=entry.get('rule',{})
+        if rule.get('chain')!='input':continue
+        expressions=rule.get('expr',[])
+        if not any('accept' in expr for expr in expressions):continue
+        matches=[expr['match'] for expr in expressions if 'match' in expr]
+        destination=[];source=[]
+        for match in matches:
+            payload=match.get('left',{}).get('payload',{}) if isinstance(match.get('left'),dict) else {}
+            if payload.get('protocol') not in ('tcp','udp') or match.get('op') not in ('==','in'):continue
+            item=(payload['protocol'],match.get('right'))
+            if payload.get('field')=='dport':destination.append(item)
+            if payload.get('field')=='sport':source.append(item)
+        if not destination:continue
+        if destination==[('udp',68)] and ('udp',67) in source or destination==[('udp',546)] and ('udp',547) in source:
+            dhcp=True
+            port=destination[0][1];ports.add((port,str(port)+"/udp"));continue
+        extra=len(matches)>len(destination)
+        restricted|=extra
+        for protocol,value in destination:
+            values=port_values(value,sets)
+            if values is None:unknown=True;continue
+            ports.update((int(port.split('-')[0]),port+'/'+protocol+('*' if extra else '')) for port in values)
+    text=', '.join(port for _,port in sorted(ports))
+    if unknown:text+=(', ' if text else '')+'additional rules'
+    return text or 'none',restricted,unknown
+
+def main():
+    try:
+        result=subprocess.run(['/usr/sbin/nft','-j','list','table','inet','shadowrealm-os'],capture_output=True,text=True,timeout=3,check=True)
+        text,restricted,unknown=summarize(json.loads(result.stdout))
+        print('firewall_allowed='+text)
+        print('firewall_allowed_restricted='+str(int(restricted)))
+        print('firewall_allowed_partial='+str(int(unknown)))
+    except (OSError,ValueError,subprocess.SubprocessError):
+        print('firewall_allowed=Unavailable')
+        print('firewall_allowed_partial=1')
+
+if __name__=='__main__':main()

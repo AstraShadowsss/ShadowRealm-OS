@@ -1,5 +1,11 @@
 # Release notes
 
+## Firewall widget and light-theme controls (2026-11-29)
+
+- Show active inbound allow ports in the Shadow Shield widget, with protocol names and a complete tooltip. Read effective nftables rules without changing them; mark source-restricted rules and distinguish inactive enforcement.
+- Keep Terminal button labels readable against their dark controls in light themes.
+- Package these changes as desktop 0.2.33, security 0.2.2 and Terminal 0.2.6.
+
 ## Desktop updates and r5 preparation (2026-11-29)
 
 - Render factory icon aliases and fixed-size images from the approved Icon Studio masters across twelve palettes. Keep menu exports, desktop shortcuts, dock entries and window icons aligned while preserving application commands and custom icons.

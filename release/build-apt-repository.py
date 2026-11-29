@@ -37,6 +37,8 @@ for file in files:
         p.error('Refusing unrelated package: ' + name)
     if arch not in ('all', 'amd64'):
         p.error('Unsupported architecture: ' + arch)
+    if file.name != f'{name}_{version}_{arch}.deb':
+        p.error('Package filename does not match its control metadata: ' + file.name)
     identity = (name, version, arch)
     if identity in seen:
         p.error('Duplicate package/version/architecture: ' + repr(identity))
