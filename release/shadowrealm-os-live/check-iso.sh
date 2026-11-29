@@ -8,7 +8,8 @@ rootfs=$(mktemp -d)
 cleanup() {
     if mountpoint -q "$rootfs"; then umount "$rootfs"; fi
     if mountpoint -q "$root"; then umount "$root"; fi
-    rmdir "$rootfs" "$root"
+    rm -rf "$rootfs"
+    rmdir "$root"
 }
 trap cleanup EXIT
 boot_report=$(xorriso -indev "$image" -report_el_torito plain 2>&1)
@@ -18,7 +19,9 @@ grep -Eq 'El Torito boot img.*UEFI[[:space:]]+y' <<< "$boot_report"
 mount -o loop,ro "$image" "$root"
 fs="$root/live/filesystem.squashfs"
 test -s "$fs"
-mount -o loop,ro "$fs" "$rootfs"
+# unsquashfs supports zstd-compressed release roots on kernels whose
+# squashfs module predates zstd support.
+unsquashfs -q -d "$rootfs" "$fs"
 # A root-only staging directory makes installed services and logins fail.
 test "$(stat -c '%a:%u:%g' "$rootfs")" = 755:0:0
 privacy_args=()

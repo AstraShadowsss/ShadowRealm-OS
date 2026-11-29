@@ -145,9 +145,12 @@ def wait_for_encrypted_dns(device):
     raise RuntimeError("System DNS did not switch exclusively to DNSCrypt.")
 
 
-MAC_FIELDS = {"802-11-wireless": "wifi.cloned-mac-address",
-              "802-3-ethernet": "ethernet.cloned-mac-address"}
-MAC_LABELS = {"permanent": "Hardware address", "stable": "Stable per connection",
+MAC_FIELDS = {"802-11-wireless": "802-11-wireless.cloned-mac-address",
+              "wifi": "802-11-wireless.cloned-mac-address",
+              "802-3-ethernet": "802-3-ethernet.cloned-mac-address",
+              "ethernet": "802-3-ethernet.cloned-mac-address"}
+MAC_LABELS = {"preserve": "Keep the current address (default)",
+              "permanent": "Hardware address", "stable": "Stable per connection",
               "random": "New random address on each activation"}
 
 
@@ -155,8 +158,8 @@ def read_mac(uuid, kind):
     field = MAC_FIELDS.get(kind)
     if not field:
         raise RuntimeError("MAC privacy is available for wired and Wi-Fi connections.")
-    value = nm("-g", field, "connection", "show", uuid).strip()
-    return value if value in MAC_LABELS else "permanent"
+    value = nm("--escape", "no", "-g", field, "connection", "show", uuid).strip()
+    return value or "preserve"
 
 
 def change_mac(device, mode):
@@ -167,25 +170,14 @@ def change_mac(device, mode):
     field = MAC_FIELDS.get(kind)
     if not field:
         raise RuntimeError("MAC privacy is available for wired and Wi-Fi connections.")
-    previous = read_mac(uuid, kind)
-    if previous == mode:
+    previous = nm("--escape", "no", "-g", field, "connection", "show", uuid).strip()
+    if previous == mode or (not previous and mode == "preserve"):
         return "This MAC address mode is already saved."
     if active_profile(device) != uuid:
         raise RuntimeError("The active connection changed. Reload the MAC privacy page and try again.")
     nm("connection", "modify", "uuid", uuid, field, mode)
-    try:
-        if active_profile(device) != uuid:
-            raise RuntimeError("The active connection changed before the MAC setting could be applied.")
-        nm("device", "reapply", device)
-    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
-        try:
-            nm("connection", "modify", "uuid", uuid, field, previous)
-            if active_profile(device) == uuid:
-                nm("device", "reapply", device)
-        except (RuntimeError, subprocess.TimeoutExpired) as restore:
-            raise RuntimeError(f"{error} Restore failed: {restore}") from error
-        raise RuntimeError(f"{error} The original MAC setting was restored.") from error
-    return "MAC privacy applied. Reconnect the interface if the address did not change."
+    return "MAC address mode saved. Reconnect this interface to use the new setting."
+
 
 
 def label(box, message):
@@ -295,17 +287,21 @@ class MACPage:
                    "treat this computer as new. It does not hide other network metadata.")
         self.current = label(box, "Select Load Current Settings to inspect this connection.")
         self.mode = Gtk.ComboBoxText()
-        for identity in ("permanent", "stable", "random"):
+        for identity in ("preserve", "permanent", "stable", "random"):
             self.mode.append(identity, MAC_LABELS[identity])
-        self.mode.set_active_id("permanent")
+        self.mode.set_active_id("preserve")
         self.mode.get_accessible().set_name("MAC address mode")
         box.pack_start(self.mode, False, False, 0)
         row = Gtk.Box(spacing=10)
         box.pack_start(row, False, False, 0)
         panel.button(row, "Load Current Settings", self.load)
-        self.apply_button = panel.button(row, "Apply MAC Setting", self.apply)
+        self.apply_button = panel.button(row, "Save MAC Setting", self.apply)
         self.apply_button.set_sensitive(False)
         self.loaded_device = None
+        self.mode.connect("changed", lambda *_: self.apply_button.set_sensitive(
+            self.loaded_device is not None and self.mode.get_active_id() in MAC_LABELS))
+        panel.button(box, "Advanced Connection Settings…", lambda *_: panel.launch("nm-connection-editor"))
+        label(box, "The advanced editor also accepts a specific MAC address. A changed address may require reconnecting the interface.")
         panel.device.connect("changed", lambda *_: self.load())
 
     def load(self, *_):
@@ -319,7 +315,7 @@ class MACPage:
         def work():
             uuid = active_profile(device)
             kind = nm("-g", "GENERAL.TYPE", "device", "show", device).strip()
-            return read_mac(uuid, kind), nm("-g", "GENERAL.HWADDR", "device", "show", device).strip()
+            return read_mac(uuid, kind), nm("--escape", "no", "-g", "GENERAL.HWADDR", "device", "show", device).strip()
 
         def done(value, error):
             if self.panel.device.get_active_id() != device:
@@ -328,10 +324,10 @@ class MACPage:
                 self.current.set_text(error)
             else:
                 mode, address = value
-                self.mode.set_active_id(mode)
-                self.current.set_text(f"{device}: {MAC_LABELS[mode]}" + (f" ({address})" if address else ""))
+                self.mode.set_active_id(mode) if mode in MAC_LABELS else self.mode.set_active(-1)
+                self.current.set_text(f"{device}: {MAC_LABELS.get(mode, 'Custom setting: '+mode)}" + (f" ({address})" if address else ""))
                 self.loaded_device = device
-                self.apply_button.set_sensitive(True)
+                self.apply_button.set_sensitive(mode in MAC_LABELS)
             return False
 
         self.panel.async_run(work, done)
@@ -341,14 +337,15 @@ class MACPage:
         if not device or device != self.loaded_device:
             return
         self.apply_button.set_sensitive(False)
-        self.panel.status.set_text("Applying MAC privacy. NetworkManager may ask for authentication…")
+        self.panel.status.set_text("Saving MAC privacy. NetworkManager may ask for authentication…")
 
         def done(message, error):
             self.panel.status.set_text(error or message)
             self.load()
             return False
 
-        self.panel.async_run(lambda: change_mac(device, self.mode.get_active_id()), done)
+        mode=self.mode.get_active_id()
+        self.panel.async_run(lambda: change_mac(device, mode), done)
 
 
 class VPNPage:

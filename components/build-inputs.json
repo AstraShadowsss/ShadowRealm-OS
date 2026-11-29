@@ -1,0 +1,17 @@
+{
+  "release": "desktop-0.2.32",
+  "inputs": [
+    {
+      "filename": "frozen-appearance.tar.gz",
+      "sha256": "38b0790b18b9b812ba0bcbe3448f31d29f38c8aa06d417be1f2b67c2a6dc6da3",
+      "bytes": 453903443,
+      "url": "https://github.com/AstraShadowsss/ShadowRealm-OS/releases/download/desktop-0.2.32/frozen-appearance.tar.gz"
+    },
+    {
+      "filename": "shadowrealm-os-artwork-source.tar.gz",
+      "sha256": "25598561755ed73d25b14b16ee402e5ecdf15fc7db012b776ada3d7165b5482f",
+      "bytes": 340486534,
+      "url": "https://github.com/AstraShadowsss/ShadowRealm-OS/releases/download/desktop-0.2.32/shadowrealm-os-artwork-source.tar.gz"
+    }
+  ]
+}

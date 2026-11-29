@@ -61,7 +61,7 @@ if mode=='neon':
  for c,p,v in state['properties']:
   if (c,p) in props and v is not None:setq(c,p,v)
 else:
- setq('xsettings','/Gtk/FontName','DejaVu Sans 10');setq('xsettings','/Gtk/MonospaceFontName','DejaVu Sans Mono 10');setq('xfwm4','/general/title_font','DejaVu Sans Bold 10');setq('xfce4-panel','/plugins/plugin-8/digital-time-font','DejaVu Sans Bold 10')
+ setq('xsettings','/Gtk/FontName','DejaVu Sans 10');setq('xsettings','/Gtk/MonospaceFontName','DejaVu Sans Mono 10');setq('xfwm4','/general/title_font','DejaVu Sans Bold 10');setq('xfce4-panel','/plugins/plugin-8/digital-time-font','DejaVu Sans Bold 15')
 if q('xsettings','/Net/ThemeName')==selected['theme']:
  setq('xsettings','/Net/ThemeName','Default');setq('xfwm4','/general/theme','Default')
 setq('xsettings','/Net/IconThemeName',icon_mode['icons']);setq('xfwm4','/general/theme',selected['wm']);setq('xsettings','/Net/ThemeName',selected['theme'])

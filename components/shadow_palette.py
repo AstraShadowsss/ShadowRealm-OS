@@ -25,10 +25,16 @@ def write_active_palette(directory, mode, record):
     config.write(data)
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
+    destination = directory / 'active-palette.ini'
+    try:
+        if destination.is_file() and destination.read_text() == data.getvalue():
+            return
+    except (OSError, UnicodeError):
+        pass
     fd, temporary = tempfile.mkstemp(prefix='.active-palette-', dir=directory)
     try:
         with os.fdopen(fd, 'w', encoding='utf-8') as stream:
             stream.write(data.getvalue())
-        os.replace(temporary, directory / 'active-palette.ini')
+        os.replace(temporary, destination)
     finally:
         Path(temporary).unlink(missing_ok=True)

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Shadow Icon Studio 2.3 — development front end over the verified v3 engine."""
+"""Shadow Icon Studio: application icons, saved artwork and palette exports."""
 from studio_base import Studio, r, H, ENGINE, Gtk, Gio, GdkPixbuf, GLib
 from gi.repository import Gdk, Pango
 from PIL import Image, ImageOps
@@ -132,13 +132,43 @@ def matching_apps(apps,query):
             if all(t in ((a.get_name() or '')+' '+aid).casefold() for t in tokens)]
 
 class Studio2(Studio):
+    def fit_workarea(self,*_):
+        display=Gdk.Display.get_default()
+        if not display:return False
+        if self.get_window() and self.get_window().get_state() & (Gdk.WindowState.MAXIMIZED|Gdk.WindowState.FULLSCREEN):return False
+        monitor=display.get_monitor_at_window(self.get_window()) if self.get_window() else display.get_primary_monitor() or display.get_monitor(0)
+        if not monitor:return False
+        area=monitor.get_workarea();width,height=self.get_size()
+        fitted=(min(width,max(320,area.width-32)),min(height,max(240,area.height-48)))
+        if fitted!=(width,height):self.resize(*fitted)
+        x,y=self.get_position()
+        position=(max(area.x,min(x,area.x+max(0,area.width-fitted[0]))),
+                  max(area.y,min(y,area.y+max(0,area.height-fitted[1]))))
+        if position!=(x,y):self.move(*position)
+        return False
+
+    def check_workarea(self):
+        self.fit_workarea()
+        return True
+
     def __init__(self):
-        # Build a fresh GTK layout; reuse only the verified engine-facing methods.
+        # Keep the notebook layout separate from the engine-facing editor helpers.
         Gtk.Window.__init__(self,title='Shadow Icon Studio')
-        self.set_default_size(1040,760);self.set_border_width(10)
+        display=Gdk.Display.get_default()
+        monitor=display.get_primary_monitor() or display.get_monitor(0) if display else None
+        area=monitor.get_workarea() if monitor else None
+        self.set_default_size(min(1040,max(320,area.width-32)) if area else 1040,min(760,max(240,area.height-48)) if area else 640);self.set_border_width(10)
+        self.connect('map-event',lambda *_:GLib.idle_add(self.fit_workarea))
+        screen=Gdk.Screen.get_default()
+        if screen:screen.connect('size-changed',lambda *_:GLib.timeout_add(250,self.fit_workarea))
+        GLib.timeout_add_seconds(1,self.check_workarea)
         self.set_icon_name('orbital-dock-image-viewer');self.connect('destroy',Gtk.main_quit)
         self.modes=json.loads((r.B/'appearance-modes.json').read_text())
         if len(self.modes)!=12:raise RuntimeError('Expected 12 appearance modes')
+        palettes=json.loads((ENGINE/'palettes.json').read_text())
+        if set(palettes)!=set(self.modes):raise RuntimeError('Icon palette catalog mismatch')
+        # Preview, export and installed app overrides share the factory ink.
+        self.modes={key:dict(mode,accent=palettes[key]['accent'],secondary=palettes[key]['secondary']) for key,mode in self.modes.items()}
         self.logo=None;self.raw=None;self.busy=False;self.apps={};self.last_export=None;self.searching=False;self.source_name='icon'
         documents=GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS)
         self.export_dest=(Path(documents) if documents and Path(documents).is_dir() else H)/'ShadowRealm Icons'
@@ -231,7 +261,9 @@ class Studio2(Studio):
         self.library_view.connect('selection-changed',lambda *_:self.update_controls() if hasattr(self,'progress') and hasattr(self,'extra') else None)
         self.library_view.connect('item-activated',lambda *_:self.load_creation())
         self.library_search.connect('changed',lambda *_:self.reload_library())
-        tools=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12);tools.set_border_width(16);tabs.append_page(tools,Gtk.Label(label='Advanced'))
+        tools=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12);tools.set_border_width(16)
+        tools_scroll=Gtk.ScrolledWindow();tools_scroll.set_policy(Gtk.PolicyType.AUTOMATIC,Gtk.PolicyType.AUTOMATIC)
+        tools_scroll.add(tools);tabs.append_page(tools_scroll,Gtk.Label(label='Advanced'))
         self.extra=[]
         for title,desc,cb in [('Batch export images','Select multiple source images and create all 12 palettes for each in the export location on Create.',self.batch),('Open last export','Open the most recent export folder.',self.open_export),('Export custom pack','Save your custom application logos as a portable ZIP.',self.export_pack),('Import custom pack','Load a ZIP made by Icon Studio and apply eligible overrides.',self.import_pack),('Restore all custom icons','Restore all currently installed eligible customized applications.',self.restore_all)]:
             label=Gtk.Label(label=desc,xalign=0,wrap=True);tools.pack_start(label,False,False,0);b=Gtk.Button(label=title);b.connect('clicked',cb);tools.pack_start(b,False,False,0);self.extra.append(b)

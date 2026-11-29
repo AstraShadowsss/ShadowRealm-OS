@@ -1,8 +1,47 @@
 # Release notes
 
+## Desktop updates and r5 preparation (2026-11-29)
+
+- Render factory icon aliases and fixed-size images from the approved Icon Studio masters across twelve palettes. Keep menu exports, desktop shortcuts, dock entries and window icons aligned while preserving application commands and custom icons.
+- Refresh installed desktop assets using component version stamps. Remove retired generated aliases that could override the selected palette.
+- Make Icon Studio's Advanced page scroll and fit its window after display scaling changes. Update custom icons' fixed-size images together with their vectors.
+- Give Welcome Summary, Local Search, the browser chooser and installer guidance matching window icons. Terminal 0.2.5 and the system panels follow icon-style changes in their window buttons.
+- Watch local application and Flatpak export changes in the background. Refresh twelve-palette icons after installs, artwork changes and removals; leave missing artwork available for manual assignment in Icon Studio.
+- Keep current-profile app launches independent of background icon rendering, and avoid rewriting unchanged palette settings.
+- Restore the Clock launcher. Read NetworkManager MAC properties by their full names without address escaping, and save MAC changes for the next reconnect.
+- Rebuild Messenger 0.1.2 with smaller-screen bounds, a scrollable signed-in view and clearer disabled controls. Include pinned dependency notices, source locations and Rust standard-library notices.
+- Supply large appearance inputs as checksum-pinned release assets rather than oversized Git files.
+- Keep r4 as the public installer until the rebuilt r5 image passes its installation checks.
+
+## Full-width dock and complete menu borders (2026-11-28)
+
+- Make the full-width dock shelf the fresh-profile default: panel 2 spans the bottom of the screen, the existing edge separators center the launchers, and the shelf background is visible at 88% opacity. **Fit dock to launchers** still returns to the compact strip.
+- Add menu-only `sr-menu-*` plated aliases for every visible application entry. Games, absolute-path vendor icons and Flatpak exports now share the themed border without changing their native desktop or dock artwork.
+- Make artwork 0.2.12 reproducible from the checked-in source: the build renders the missing palette circular marks from the Neon master and refuses to package unless all twelve circular menu icons and aliases exist.
+- Bump the desktop package to 0.2.30. The public ISO remains the r4 beta while the r5 candidate finishes its release checks.
+
+## Unified Studio palette and restored window frames (2026-11-28)
+
+- Use the Shadow Icon Studio palette frame as the single source for the menu button, open-window tabs, desktop and Places icons, system categories and the dock. Older flat/raw menu and Places artwork no longer bypasses the frame.
+- Add `canonical_icons.py` to render every generated palette through the same frame, including Home, Trash, File System, menu, system and dock aliases. Icon Studio and the installed themes now share one vector master.
+- Restore the reference accents for White, Silver & Gold, Red & Black and Woodland so their icon borders match the twelve-palette preview instead of using the darker UI-only overrides.
+- Restore the missing XFWM4 V2 window-frame artwork and GTK client-side window chrome across all twelve palettes. The build now renders the 61-frame master for every palette and applies the matching window CSS.
+- Link each factory theme's Xfwm subtree to the installed artwork so Xfwm stops loading the stale copy under `~/.themes` after an artwork upgrade. The session refresh also updates the V2 GTK window CSS and the factory menu aliases.
+- Give the Shadow Control Center window and taskbar entry the palette's Control Center app icon instead of the white fallback square.
+- Restore the circular SR mark for the dock applications-menu button and its launcher aliases instead of the generic hamburger glyph.
+- Remove the duplicate shared themes from the desktop package so it no longer conflicts with the artwork package on XFWM files.
+- Bump artwork to 0.2.12 and desktop to 0.2.29. The full 128/256 px artwork source is recovered; the existing r5 ISO and published packages remain unchanged until the remaining release checks pass.
+
+## r5 development candidate and clean install (2026-11-27)
+
+- Desktop 0.2.24 records the rebuilt desktop package with the corrected twelve-mode icon catalog. It is the version in the r5 candidate and the signed feed.
+- Build and install the r5 development candidate. `check-iso.sh` and `check-packaged-assets.py` passed; a fresh ordinary UEFI VirtualBox install reached the branded login and desktop with no failed system units and an active 512 MiB swapfile. The ISO remains unpublished.
+- Record the installed-image findings: Debian GRUB artwork remains because `/etc/default/grub.d` is not sourced by `grub-mkconfig`; the installer progress slide has a white frame; the Summary omits the swapfile; and the live-media handoff uses the small text console. Source fixes for the GRUB background and slideshow are staged for the next rebuild.
+- Keep the public download on r4 until the source fixes are rebuilt, the remaining hardware/Secure Boot gates pass and new checksums are published.
+
 ## In development for r5 (2026-11-27)
 
-- Desktop 0.2.23 publishes the final panel, tray-icon and widget-layout scaling build. Desktop 0.2.22 is already published with different bytes, so the scaling changes keep a new version instead of replacing it.
+- Desktop 0.2.24 publishes the final panel, tray-icon and widget-layout scaling build. Desktop 0.2.23 is already published with different bytes, so the scaling changes keep a new version instead of replacing it.
 - Ship Shadow Messenger 0.1.1 in the r5 image and the signed feed. The package installs the native GTK4 client with a `shadow-messenger-app` icon rendered from the existing theme artwork in all twelve palettes, plus a Secret Service dependency. The client no longer labels itself a development build; the preferences window shows the version and supported features.
 - Publish the signed trixie index with a 90-day window (valid until 25 February 2027) and make 90 days the builder default, so an ordinary rebuild cannot leave installed systems with expired metadata.
 - Add a dismissible first-run summary and a **Welcome Summary** application-menu entry that reopens it with `--force`. Add a pre-installer guidance window covering disk erasure, encryption recovery and media removal.

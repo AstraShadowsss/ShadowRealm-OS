@@ -15,7 +15,7 @@ p.add_argument('--public-root',default='https://shadowrealm-os.sourceforge.io/ap
 a=p.parse_args()
 assert (a.archive/'dists/trixie/InRelease').is_file()
 files=list(f for f in a.archive.rglob('*') if f.is_file())
-allowed=re.compile(r'(?:shadowrealm-os-archive-keyring\.gpg|pool/main/[^/]+/[^/]+\.deb|dists/trixie/(?:InRelease|Release|Release\.gpg|main/binary-amd64/(?:Packages|Packages\.gz|by-hash/(?:SHA256/[0-9a-f]{64}|SHA512/[0-9a-f]{128}))))')
+allowed=re.compile(r'(?:shadowrealm-os-archive-keyring\.gpg|pool/main/[^/]+/[^/]+\.deb(?:\.asc)?|dists/trixie/(?:InRelease|Release|Release\.gpg|main/binary-amd64/(?:Packages|Packages\.gz|by-hash/(?:SHA256/[0-9a-f]{64}|SHA512/[0-9a-f]{128}))))')
 for f in files:
  if f.is_symlink() or not allowed.fullmatch(f.relative_to(a.archive).as_posix()):
   p.error('Unexpected repository artifact: '+str(f.relative_to(a.archive)))

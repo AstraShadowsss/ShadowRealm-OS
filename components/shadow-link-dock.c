@@ -1,5 +1,6 @@
 #define _DEFAULT_SOURCE
 #include <gtk/gtk.h>
+#include "window-bounds.h"
 #include <pango/pangocairo.h>
 #include <sys/prctl.h>
 #include <gio/gdesktopappinfo.h>
@@ -434,35 +435,7 @@ if (a->info) {
 else g_spawn_command_line_async(a->command,&err);if(err){GtkWidget*m=gtk_message_dialog_new(NULL,0,GTK_MESSAGE_ERROR,GTK_BUTTONS_CLOSE,"%s",err->message);gtk_dialog_run(GTK_DIALOG(m));gtk_widget_destroy(m);g_error_free(err);}else menu_close(NULL,NULL);}
 /* Icon mapping for the built-in Shadow Link shortcuts. System .desktop
  * applications use their own GIcon rather than category guesses. */
-static GtkWidget*shadow_menu_icon(App*a){
- int pixels=24*menu_scale_percent()/100;
- /* Resolve installed applications through the active icon theme so the menu
-  * uses the same light artwork as the dock. Looking these up in Adwaita left
-  * Shadow apps with blank rows and vendor apps with black fallback glyphs. */
- if(a->info){
-  GIcon *gicon=g_app_info_get_icon(a->info);
-  if(gicon){
-   const gchar * const *names=G_IS_THEMED_ICON(gicon)?g_themed_icon_get_names(G_THEMED_ICON(gicon)):NULL;
-   for(int i=0;names&&names[i];i++){
-    char *art=g_strdup_printf("%s/.local/share/shadow-link/icons/current/%s.png",g_get_home_dir(),names[i]);
-    GdkPixbuf *artpix=gdk_pixbuf_new_from_file_at_scale(art,pixels,pixels,TRUE,NULL);
-    g_free(art);
-    if(artpix){GtkWidget*img=gtk_image_new_from_pixbuf(artpix);g_object_unref(artpix);return img;}
-   }
-   GtkIconInfo *info=gtk_icon_theme_lookup_by_gicon(gtk_icon_theme_get_default(),gicon,MAX(48,pixels),GTK_ICON_LOOKUP_FORCE_SIZE);
-   GdkPixbuf *source=info?gtk_icon_info_load_icon(info,NULL):NULL;
-   if(info)g_object_unref(info);
-   if(source){
-    GdkPixbuf *scaled=gdk_pixbuf_scale_simple(source,pixels,pixels,GDK_INTERP_BILINEAR);
-    GtkWidget *img=gtk_image_new_from_pixbuf(scaled);
-    g_object_unref(scaled);g_object_unref(source);return img;
-   }
-   GtkWidget *img=gtk_image_new_from_gicon(gicon,GTK_ICON_SIZE_MENU);
-   gtk_image_set_pixel_size(GTK_IMAGE(img),pixels);return img;
-  }
- }
- if(!g_strcmp0(a->name,"Display settings"))
-  return gtk_image_new_from_icon_name("org.xfce.settings.display",GTK_ICON_SIZE_MENU);
+static const char *builtin_icon_role(const App *a){
  static const struct {const char*name;const char*icon;} mapping[]={
   {"Terminal","terminal"},{"Shadow Calendar","calendar"},{"Shadow Calculator","calculator"},
   {"Shadow Clock","clock"},{"Shadow Widgets","widgets"},{"Shadow Network","network"},
@@ -486,49 +459,103 @@ static GtkWidget*shadow_menu_icon(App*a){
         strstr(a->category,"Graphics")?"image-viewer":
         strstr(a->category,"AudioVideo")?"media":"app-menu");
  }
- /* The dock's 48px alias is the visual authority. Smaller legacy aliases
-  * can contain a different generation of artwork, so scale this exact asset. */
- if(professional_mode!=1&&g_strcmp0(kind,"ORIGINAL-LOGO")){
-  char *alias=g_strdup_printf("shadowrealm-os-dock-%s",kind);
-  GdkPixbuf *source=gtk_icon_theme_load_icon(gtk_icon_theme_get_default(),alias,48,GTK_ICON_LOOKUP_FORCE_SIZE,NULL);
-  g_free(alias);
-  if(source){
-   GdkPixbuf *scaled=gdk_pixbuf_scale_simple(source,pixels,pixels,GDK_INTERP_BILINEAR);
-   GtkWidget *img=gtk_image_new_from_pixbuf(scaled);
-   g_object_unref(scaled);g_object_unref(source);return img;
+ return kind;
+}
+static char *builtin_icon_name(const App *a){
+ const char *role=builtin_icon_role(a);
+ if(!g_strcmp0(role,"ORIGINAL-LOGO"))return g_strdup("shadow-menu");
+ const char *prefixes[]={"shadowrealm-os-dock-","shadow-","shadowrealm-os-app-",NULL};
+ GtkIconTheme *theme=gtk_icon_theme_get_default();
+ for(int i=0;prefixes[i];i++){
+  char *name=g_strconcat(prefixes[i],role,NULL);
+  if(gtk_icon_theme_has_icon(theme,name))return name;
+  g_free(name);
+ }
+ return g_strdup("application-x-executable");
+}
+static char *exported_menu_icon(const App *a){
+ if(!a->info)return builtin_icon_name(a);
+ const char *id=g_app_info_get_id(a->info);
+ if(!id||!*id)return NULL;
+ char *sum=g_compute_checksum_for_string(G_CHECKSUM_SHA256,id,-1);
+ char *name=g_strdup_printf("sr-menu-%.20s",sum);g_free(sum);
+ if(gtk_icon_theme_has_icon(gtk_icon_theme_get_default(),name))return name;
+ g_free(name);return NULL;
+}
+
+static GtkWidget*shadow_menu_icon(App*a){
+ int pixels=24*menu_scale_percent()/100;
+ /* Resolve installed applications through the active icon theme so the menu
+  * uses the same light artwork as the dock. Looking these up in Adwaita left
+  * Shadow apps with blank rows and vendor apps with black fallback glyphs. */
+ if(a->info){
+  /* Use the stable app-ID alias for the menu and exported shortcut alike;
+   * the vendor symbol remains inside the palette's shared frame. */
+  const char *id=g_app_info_get_id(a->info);
+  if(id&&*id){
+   char *sum=g_compute_checksum_for_string(G_CHECKSUM_SHA256,id,-1);
+   char *key=g_strdup_printf("sr-menu-%.20s",sum);
+   GtkIconInfo *menuinfo=gtk_icon_theme_lookup_icon(gtk_icon_theme_get_default(),key,MAX(48,pixels),GTK_ICON_LOOKUP_FORCE_SIZE);
+   GdkPixbuf *menuart=menuinfo?gtk_icon_info_load_icon(menuinfo,NULL):NULL;
+   if(menuinfo)g_object_unref(menuinfo);
+   g_free(key);g_free(sum);
+   if(menuart){
+    GdkPixbuf *scaled=gdk_pixbuf_scale_simple(menuart,pixels,pixels,GDK_INTERP_BILINEAR);
+    GtkWidget *img=gtk_image_new_from_pixbuf(scaled);
+    g_object_unref(scaled);g_object_unref(menuart);return img;
+   }
+  }
+  GIcon *gicon=g_app_info_get_icon(a->info);
+  if(gicon){
+   const gchar * const *names=G_IS_THEMED_ICON(gicon)?g_themed_icon_get_names(G_THEMED_ICON(gicon)):NULL;
+   for(int i=0;names&&names[i];i++){
+    char *art=g_strdup_printf("%s/.local/share/shadow-link/icons/current/%s.png",g_get_home_dir(),names[i]);
+    GdkPixbuf *artpix=gdk_pixbuf_new_from_file_at_scale(art,pixels,pixels,TRUE,NULL);
+    g_free(art);
+    if(artpix){GtkWidget*img=gtk_image_new_from_pixbuf(artpix);g_object_unref(artpix);return img;}
+   }
+   GtkIconInfo *info=gtk_icon_theme_lookup_by_gicon(gtk_icon_theme_get_default(),gicon,MAX(48,pixels),GTK_ICON_LOOKUP_FORCE_SIZE);
+   GdkPixbuf *source=info?gtk_icon_info_load_icon(info,NULL):NULL;
+   if(info)g_object_unref(info);
+   if(source){
+    GdkPixbuf *scaled=gdk_pixbuf_scale_simple(source,pixels,pixels,GDK_INTERP_BILINEAR);
+    GtkWidget *img=gtk_image_new_from_pixbuf(scaled);
+    g_object_unref(scaled);g_object_unref(source);return img;
+   }
+   GtkWidget *img=gtk_image_new_from_gicon(gicon,GTK_ICON_SIZE_MENU);
+   gtk_image_set_pixel_size(GTK_IMAGE(img),pixels);return img;
   }
  }
- char *path=g_strdup_printf("%s/.local/share/shadow-link/icons/current/%s.png",
-                            g_get_home_dir(),
-                            !g_strcmp0(kind,"ORIGINAL-LOGO")?"shadow-menu":
-                            (const char*)kind);
- /* Build the correct filename: custom icon names use the shadow- prefix. */
- if(g_strcmp0(kind,"ORIGINAL-LOGO")!=0){
-  g_free(path);
-  path=g_strdup_printf("%s/.local/share/shadow-link/icons/current/shadow-%s.png",
-                       g_get_home_dir(),kind);
- }
- GdkPixbuf *pix=gdk_pixbuf_new_from_file_at_scale(path,pixels,pixels,TRUE,NULL);
- g_free(path);
- if(pix){GtkWidget*img=gtk_image_new_from_pixbuf(pix);g_object_unref(pix);return img;}
- return gtk_image_new_from_icon_name("application-x-executable",GTK_ICON_SIZE_MENU);
+ char *name=builtin_icon_name(a);
+ GtkWidget *img=gtk_image_new_from_icon_name(name,GTK_ICON_SIZE_MENU);
+ gtk_image_set_pixel_size(GTK_IMAGE(img),pixels);g_free(name);return img;
 }
 
 static char*launcher_file(App*a){
  char*dir=g_build_filename(g_get_user_cache_dir(),"shadowrealm-os","launchers",NULL);g_mkdir_with_parents(dir,0700);
  char*slug=g_strdup(a->name);for(char*p=slug;*p;p++)if(!g_ascii_isalnum(*p)&&*p!='-'&&*p!='_')*p='_';
  char*name=g_strconcat(slug,".desktop",NULL);char*path=g_build_filename(dir,name,NULL);g_free(dir);g_free(name);g_free(slug);
- char*local_original=NULL;
  const char*original=a->info&&G_IS_DESKTOP_APP_INFO(a->info)?g_desktop_app_info_get_filename(G_DESKTOP_APP_INFO(a->info)):NULL;
- if(!original){char*apps=g_build_filename(g_get_user_data_dir(),"applications",NULL);GDir*d=g_dir_open(apps,0,NULL);const char*n;
- if(d){while((n=g_dir_read_name(d))){if(!g_str_has_suffix(n,".desktop"))continue;char*f=g_build_filename(apps,n,NULL);GDesktopAppInfo*info=g_desktop_app_info_new_from_filename(f);if(info&&g_ascii_strcasecmp(g_app_info_get_display_name(G_APP_INFO(info)),a->name)==0){local_original=g_strdup(f);g_object_unref(info);g_free(f);break;}if(info)g_object_unref(info);g_free(f);}g_dir_close(d);}g_free(apps);original=local_original;}
+ /* Built-ins carry their own command. A same-named vendor launcher must
+  * never substitute a different program merely because its label matches. */
 
  if(original){gchar*data=NULL;gsize len;if(!g_file_get_contents(original,&data,&len,NULL)){g_free(path);return NULL;}g_file_set_contents(path,data,len,NULL);g_free(data);}
  else{GKeyFile*k=g_key_file_new();g_key_file_set_string(k,"Desktop Entry","Type","Application");g_key_file_set_string(k,"Desktop Entry","Name",a->name);g_key_file_set_string(k,"Desktop Entry","Exec",a->command);g_key_file_set_boolean(k,"Desktop Entry","Terminal",FALSE);
  const char*icon="application-x-executable";const char*cmd=a->command?a->command:"";
  if(strstr(cmd,"terminal"))icon="shadow-terminal";else if(strstr(cmd,"browser"))icon="shadow-browser";else if(strstr(cmd,"files"))icon="shadow-files";else if(strstr(cmd,"notes"))icon="shadow-editor";else if(strstr(cmd,"thunderbird"))icon="shadow-email";else if(strstr(cmd,"screenshot"))icon="shadow-screenshot";
  char*asset=g_str_has_prefix(icon,"shadow-")?g_strdup_printf("%s/.local/share/shadow-link/icons/current/%s.png",g_get_home_dir(),icon):NULL;g_key_file_set_string(k,"Desktop Entry","Icon",asset&&g_file_test(asset,G_FILE_TEST_IS_REGULAR)?asset:icon);g_free(asset);gsize len;gchar*data=g_key_file_to_data(k,&len,NULL);g_file_set_contents(path,data,len,NULL);g_free(data);g_key_file_unref(k);}
- g_free(local_original);chmod(path,0755);GFile*trusted=g_file_new_for_path(path);g_file_set_attribute_string(trusted,"metadata::trusted","true",G_FILE_QUERY_INFO_NONE,NULL,NULL);g_object_unref(trusted);return path;
+ /* Preserve Exec, actions and translations; only align the exported Icon.
+  * A named alias follows later theme changes, unlike an absolute palette path. */
+ char *chosen=exported_menu_icon(a);
+ if(chosen){
+  GKeyFile *entry=g_key_file_new();
+  if(g_key_file_load_from_file(entry,path,G_KEY_FILE_KEEP_COMMENTS|G_KEY_FILE_KEEP_TRANSLATIONS,NULL)){
+   g_key_file_set_string(entry,"Desktop Entry","Icon",chosen);
+   gsize size;char *text=g_key_file_to_data(entry,&size,NULL);g_file_set_contents(path,text,size,NULL);g_free(text);
+  }
+  g_key_file_unref(entry);g_free(chosen);
+ }
+ chmod(path,0755);GFile*trusted=g_file_new_for_path(path);g_file_set_attribute_string(trusted,"metadata::trusted","true",G_FILE_QUERY_INFO_NONE,NULL,NULL);g_object_unref(trusted);return path;
 }
 static void pin_app(GtkMenuItem*i,gpointer data){App*a=data;char*src=launcher_file(a);if(!src)return;const char*desktop=g_get_user_special_dir(G_USER_DIRECTORY_DESKTOP);if(!desktop)desktop=g_get_home_dir();char*name=g_path_get_basename(src);char*dst=g_build_filename(desktop,name,NULL);GFile*f=g_file_new_for_path(src),*to=g_file_new_for_path(dst);GError*error=NULL;
  if(g_file_copy(f,to,G_FILE_COPY_NONE,NULL,NULL,NULL,&error)){chmod(dst,0755);g_file_set_attribute_string(to,"metadata::trusted","true",G_FILE_QUERY_INFO_NONE,NULL,NULL);}else if(error){GtkWidget*d=gtk_message_dialog_new(NULL,0,GTK_MESSAGE_ERROR,GTK_BUTTONS_CLOSE,"%s",error->message);gtk_dialog_run(GTK_DIALOG(d));gtk_widget_destroy(d);g_error_free(error);}
@@ -721,7 +748,7 @@ static void application_data_dirs(void){
  g_setenv("XDG_DATA_DIRS",value->str,TRUE);g_string_free(value,TRUE);g_hash_table_destroy(seen);g_strfreev(parts);g_free(all);
 }
 static void process_role(int argc,char**argv){const char *name=(argc==1||!strcmp(argv[1],"--widgets"))?"Shadow Widgets":"Shadow Link";const char*pairs[][2]={{"--menu","Shadow Menu"},{"--control-center","Control Center"},{"--calendar","ShadowCalendar"},{"--clock","Shadow Clock"},{"--calculator","ShadowCalc"},{"--image-viewer","Shadow Viewer"},{"--media","Shadow Media"},{"--widget-settings","WidgetSettings"}};if(argc>1)for(guint i=0;i<G_N_ELEMENTS(pairs);i++)if(!strcmp(argv[1],pairs[i][0])){name=pairs[i][1];break;}prctl(PR_SET_NAME,name,0,0,0);}
-int main(int argc,char**argv){process_role(argc,argv);if((argc==1||!strcmp(argv[1],"--widgets"))&&widgets_lock()<0)return 0;application_data_dirs();self=argv[0];if(argc>1&&(!strcmp(argv[1],"--appearance")||!strcmp(argv[1],"--desktop-settings"))){char*p=g_build_filename(g_get_home_dir(),".local","share","shadow-link","bin","shadow-appearance",NULL);execl(p,p,!strcmp(argv[1],"--desktop-settings")?"--wallpapers":"--themes",NULL);perror("Appearance");return 1;}if(argc>1&&(!strcmp(argv[1],"--shield")||!strcmp(argv[1],"--network")||!strcmp(argv[1],"--bluetooth"))){char*p=g_build_filename(g_get_home_dir(),".local","share","shadow-link","bin","shadow-system-panels",NULL);execl("/usr/bin/python3","python3",p,argv[1],NULL);perror("Shadow settings");return 1;}if(argc>1&&!strcmp(argv[1],"--audio")){char*p=g_build_filename(g_get_home_dir(),".local","share","shadow-link","bin","shadow-audio-panel",NULL);execl("/usr/bin/python3","python3",p,NULL);perror("Shadow Audio");return 1;}if(argc>2&&!strcmp(argv[1],"--calculate")){double v;if(!calculate(argv[2],&v))return 2;printf("%.12g\n",v);return 0;}if(argc>1&&!strcmp(argv[1],"--fetch"))return fetch();if(argc>1&&!strcmp(argv[1],"--prepare-icons"))return prepare_icons();char*path=g_strdup_printf("%s/.local/share/shadow-link/bin:%s/.local/bin:%s",g_get_home_dir(),g_get_home_dir(),g_getenv("PATH")?g_getenv("PATH"):"/usr/bin:/bin");g_setenv("PATH",path,TRUE);g_free(path);appearance_read();gtk_init(&argc,&argv);brand=theme_logo(24);GtkCssProvider*css=gtk_css_provider_new();const char*home=g_get_home_dir();gchar *theme=NULL;g_object_get(gtk_settings_get_default(),"gtk-theme-name",&theme,NULL);char *p=g_build_filename(home,".themes",theme,"gtk-3.0","gtk.css",NULL);g_free(theme);if(g_file_test(p,G_FILE_TEST_IS_REGULAR))gtk_css_provider_load_from_path(css,p,NULL);g_free(p);gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),GTK_STYLE_PROVIDER(css),GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+int main(int argc,char**argv){process_role(argc,argv);if((argc==1||!strcmp(argv[1],"--widgets"))&&widgets_lock()<0)return 0;application_data_dirs();self=argv[0];if(argc>1&&(!strcmp(argv[1],"--appearance")||!strcmp(argv[1],"--desktop-settings"))){char*p=g_build_filename(g_get_home_dir(),".local","share","shadow-link","bin","shadow-appearance",NULL);execl(p,p,!strcmp(argv[1],"--desktop-settings")?"--wallpapers":"--themes",NULL);perror("Appearance");return 1;}if(argc>1&&(!strcmp(argv[1],"--shield")||!strcmp(argv[1],"--network")||!strcmp(argv[1],"--bluetooth"))){char*p=g_build_filename(g_get_home_dir(),".local","share","shadow-link","bin","shadow-system-panels",NULL);execl("/usr/bin/python3","python3",p,argv[1],NULL);perror("Shadow settings");return 1;}if(argc>1&&!strcmp(argv[1],"--audio")){char*p=g_build_filename(g_get_home_dir(),".local","share","shadow-link","bin","shadow-audio-panel",NULL);execl("/usr/bin/python3","python3",p,NULL);perror("Shadow Audio");return 1;}if(argc>2&&!strcmp(argv[1],"--calculate")){double v;if(!calculate(argv[2],&v))return 2;printf("%.12g\n",v);return 0;}if(argc>1&&!strcmp(argv[1],"--fetch"))return fetch();if(argc>1&&!strcmp(argv[1],"--prepare-icons"))return prepare_icons();char*path=g_strdup_printf("%s/.local/share/shadow-link/bin:%s/.local/bin:%s",g_get_home_dir(),g_get_home_dir(),g_getenv("PATH")?g_getenv("PATH"):"/usr/bin:/bin");g_setenv("PATH",path,TRUE);g_free(path);appearance_read();gtk_init(&argc,&argv);gtk_window_set_default_icon_name("shadowrealm-os-logo");brand=theme_logo(24);GtkCssProvider*css=gtk_css_provider_new();const char*home=g_get_home_dir();gchar *theme=NULL;g_object_get(gtk_settings_get_default(),"gtk-theme-name",&theme,NULL);char *p=g_build_filename(home,".themes",theme,"gtk-3.0","gtk.css",NULL);g_free(theme);if(g_file_test(p,G_FILE_TEST_IS_REGULAR))gtk_css_provider_load_from_path(css,p,NULL);g_free(p);gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),GTK_STYLE_PROVIDER(css),GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
  GtkCssProvider *accent_css=gtk_css_provider_new();
  gtk_css_provider_load_from_data(accent_css,
   ".shadow-app-heading, .shadow-clock-time { color: @theme_selected_bg_color; }"

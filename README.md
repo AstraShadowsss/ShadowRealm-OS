@@ -16,6 +16,8 @@ ShadowRealm-OS keeps the familiar Linux desktop: applications, files, a terminal
 
 Check the ISO against `SHA256SUMS` before writing it to a USB drive or attaching it to a virtual machine.
 
+The download above is the public r4 beta. A replacement r5 candidate is **not published** while its package, desktop and installer checks are completed.
+
 The AMD64 ISO starts a live desktop so you can try it before installing. Open **Install ShadowRealm-OS** to install to a disk. The installer supports BIOS and UEFI systems and offers disk encryption. Back up your files first; choosing to erase a disk deletes its contents.
 
 - [Install on a PC or in VirtualBox](docs/installation.md)
@@ -26,7 +28,7 @@ The AMD64 ISO starts a live desktop so you can try it before installing. Open **
 ## Included
 
 - Custom application menu with categories, favorites and adjustable sizing; editable dock and desktop shortcuts.
-- Coordinated GTK, window, icon, terminal, login and boot artwork using the SR identity.
+- Coordinated GTK, window, icon, terminal, login and boot artwork using the SR identity. The menu, open-window tabs, desktop/Places icons and dock all use the same palette frame shown in Shadow Icon Studio.
 - Shadow Icon Studio for importing, previewing and exporting application icons in all twelve palettes, with batch export, custom logo packs and a built-in guide.
 - Shadow Messenger, a native GTK4 Matrix client with encrypted rooms, device verification, recovery, presence and desktop notifications, installed from the signed feed.
 - Control Center for appearance, accounts, network, audio, Bluetooth and system tools. Hardware controls depend on the available device and driver.
@@ -37,9 +39,19 @@ The AMD64 ISO starts a live desktop so you can try it before installing. Open **
 - Customizable login backgrounds, optional original session chimes and three screensaver animations with standard XFCE locking.
 - Nine offline games, including Shadow Pinball, Skull Invaders, Shadow Runner, Circuit Chase, Snake, Shadow Spider Solitaire, Neon Ascent, Neon Breaker and Marble Reactor. Scores and settings stay local.
 
-**Desktop 0.2.23 and Shadow Messenger 0.1.1** are the current r5 development packages. Desktop 0.2.23 adds display-aware panel, tray, menu and widget scaling; Shadow Messenger 0.1.1 adds the native encrypted Matrix client and its theme-generated application icon. Artwork 0.2.7 is in the signed feed and the next image. The public ISO remains the r4 beta until the r5 installer checks pass. Install updates through Software & Updates. [Release notes](CHANGELOG.md)
+**Current development targets:** desktop 0.2.32, artwork 0.2.26, experience tools 0.2.1 and Messenger 0.1.2. These updates coordinate icon rendering, exported launchers and custom-icon refreshes; repair network controls and Clock launching; and improve smaller-screen windows. The public ISO remains r4 until the replacement image completes its installation checks.
 
 ## Screenshots
+
+### r5 clean-install check
+
+The r5 development candidate reached the branded desktop after a clean UEFI install. The desktop, panel and four live widget panels loaded without failed system units. This is test-VM evidence, not a public image announcement.
+
+![Installed r5 development desktop](screenshots/r5/installed-desktop.png)
+
+The first-run summary covers installed software, session services, network access and recovery, and can be reopened from the application menu.
+
+![Welcome Summary on the installed r5 desktop](screenshots/r5/welcome-summary.png)
 
 ### Terminal
 
@@ -135,7 +147,7 @@ Play nine offline games with touch controls on Android. [Download the APK](https
 
 ## Beta status
 
-This is an early public release. Installation and desktop checks are documented in [release validation](docs/validation.md). Physical hardware coverage is limited; test your graphics, sound, wireless and suspend behavior from the live desktop. Secure Boot and dual-boot installations are not certified for this beta. Keep a backup and recovery media.
+This is an early public release. Installation and desktop checks are documented in [release validation](docs/validation.md). The r5 development candidate has completed a clean ordinary UEFI install; the installed GRUB artwork and installer slideshow still need the source fixes to be rebuilt and rechecked. Physical hardware coverage is limited; test your graphics, sound, wireless and suspend behavior from the live desktop. Secure Boot and dual-boot installations are not certified for this beta. Keep a backup and recovery media.
 
 See the [project roadmap](docs/roadmap.md) for the Control Center redesign, desktop customization, and optional tools. If the Processes card stays empty, the [widget guide](docs/widgets.md#if-the-processes-card-stays-empty) explains what to include in a report.
 

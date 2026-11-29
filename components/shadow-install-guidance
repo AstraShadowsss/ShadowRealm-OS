@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Show disk and first-boot guidance before the installer opens."""
+"""Show disk, encryption and first-boot guidance before the installer opens."""
 
 import sys
 
@@ -8,38 +8,58 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk
 
 
+GUIDANCE = """Erase disk overwrites the selected disk and every partition on it.
+There is no undo, so back up anything you need first. Manual partitioning is
+only for a disk layout you understand; the installer does not resize another
+operating system automatically.
+
+Encryption is optional and is set on the Partitions page. Turn on the large
+"Encrypt system" toggle, then enter a separate disk passphrase. Keep the
+recovery key somewhere other than this computer. Losing the key and passphrase
+means the encrypted installation cannot be recovered.
+
+When installation finishes, the installer shows "All done". Do not remove the
+USB drive or DVD while the installer window is still open.
+
+  1. Click Next on the "Before you restart" page.
+  2. On "All done", turn on Restart now and click Done. The restart begins only
+     at that moment.
+  3. A large removal screen appears while the computer restarts. Remove the USB
+     drive or DVD then.
+  4. If the installer starts again, the media was still attached. Power off,
+     remove it, and start the computer from the installed disk.
+
+On first boot, ShadowRealm-OS shows a short summary of installed software,
+active services and network access. The installed account is the one you create
+in the installer; the live account (user / live) is temporary."""
+
+
 def main():
     window = Gtk.Window(title="Before you install ShadowRealm-OS")
-    window.set_default_size(600, 520)
+    window.set_icon_name("shadowrealm-os-app-updates")
+    window.set_default_size(720, 650)
     window.set_position(Gtk.WindowPosition.CENTER)
-    outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=22)
+    outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=26)
 
     title = Gtk.Label(label="Before you change a disk", xalign=0)
     title.get_style_context().add_class("title")
     outer.pack_start(title, False, False, 0)
 
-    text = (
-        "Erase disk overwrites the selected disk and every partition on it. "
-        "There is no undo; back up anything you need first.\n\n"
-        "Manual partitioning is only for disks whose layout you understand. "
-        "The installer does not resize another operating system automatically.\n\n"
-        "If you choose disk encryption, you will set a separate passphrase. "
-        "Keep the recovery key somewhere other than this computer; losing it "
-        "means the encrypted installation cannot be recovered.\n\n"
-        "When installation finishes, shut down, remove the USB or ISO, then "
-        "start the computer from the installed disk. On first boot, ShadowRealm-OS "
-        "shows a short summary of installed software, active services and network "
-        "access before you continue."
-    )
-    label = Gtk.Label(label=text, xalign=0, wrap=True)
+    intro = Gtk.Label(
+        label="Read this once; it explains the disk, encryption and restart steps.",
+        xalign=0, wrap=True)
+    outer.pack_start(intro, False, False, 0)
+
+    label = Gtk.Label(label=GUIDANCE, xalign=0, wrap=True)
     label.set_selectable(True)
-    label.get_accessible().set_name("Installation disk and first boot guidance")
+    label.get_accessible().set_name(
+        "Installation disk, encryption and restart guidance")
     scroll = Gtk.ScrolledWindow()
     scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
     scroll.add(label)
     outer.pack_start(scroll, True, True, 0)
 
-    buttons = Gtk.Box(spacing=8)
+    buttons = Gtk.Box(spacing=10)
     back = Gtk.Button(label="Go back")
     back.get_accessible().set_name("Go back without starting the installer")
     forward = Gtk.Button(label="Continue to installer")

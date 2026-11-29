@@ -1,0 +1,9 @@
+#!/bin/sh
+if ! grep -qw 'boot=live' /proc/cmdline; then exit 0; fi
+/usr/bin/plymouth quit 2>/dev/null || true
+for font in /usr/share/consolefonts/Lat15-TerminusBold32x16.psf.gz /usr/share/consolefonts/Lat15-TerminusBold28x14.psf.gz /usr/share/consolefonts/Lat15-TerminusBold24x12.psf.gz; do
+ if [ -r "$font" ] && command -v setfont >/dev/null 2>&1; then setfont "$font" 2>/dev/null || true; break; fi
+done
+printf '\033[2J\033[H' > /dev/console
+printf '\n\n  SHADOWREALM-OS INSTALLATION COMPLETE\n\n  1. REMOVE THE USB DRIVE OR DVD NOW.\n  2. The computer will restart in 20 seconds.\n\n  If the installer starts again, the media was still attached.\n  Power off, remove it, and start the computer from the installed disk.\n\n' > /dev/console
+sleep 20

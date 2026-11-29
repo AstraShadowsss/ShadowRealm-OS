@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="128" height="128" viewBox="0 0 128 128"><defs>
       <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#326d59"/><stop offset=".32" stop-color="#326d59"/><stop offset=".62" stop-color="#60877a"/><stop offset="1" stop-color="#60877a"/></linearGradient>
       <linearGradient id="ink" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="#326d59"/><stop offset=".38" stop-color="#326d59"/><stop offset="1" stop-color="#60877a"/></linearGradient>
-      <linearGradient id="plate" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#15232a"/><stop offset=".33" stop-color="#070a10"/><stop offset=".70" stop-color="#07060b"/><stop offset="1" stop-color="#1b0c21"/></linearGradient>
+      <linearGradient id="plate" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#f2f5f3"/><stop offset=".33" stop-color="#ffffff"/><stop offset=".70" stop-color="#ffffff"/><stop offset="1" stop-color="#e9eeec"/></linearGradient>
       <radialGradient id="top" cx=".05" cy=".03" r=".83"><stop stop-color="#326d59" stop-opacity=".95"/><stop offset=".3" stop-color="#326d59" stop-opacity=".32"/><stop offset=".7" stop-color="#326d59" stop-opacity="0"/></radialGradient>
       <radialGradient id="bottom" cx=".98" cy=".99" r=".78"><stop stop-color="#60877a" stop-opacity=".85"/><stop offset=".34" stop-color="#60877a" stop-opacity=".25"/><stop offset=".72" stop-color="#60877a" stop-opacity="0"/></radialGradient>
       <linearGradient id="shine" x1="0" y1="0" x2=".75" y2="1"><stop stop-color="#fff" stop-opacity=".9"/><stop offset=".23" stop-color="#fff" stop-opacity=".24"/><stop offset=".58" stop-color="#fff" stop-opacity="0"/></linearGradient>

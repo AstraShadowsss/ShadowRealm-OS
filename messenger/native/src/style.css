@@ -195,3 +195,5 @@
 .messenger-window .messenger-dot-invisible,
 .messenger-window .messenger-dot-offline,
 .messenger-window .messenger-dot-unknown { color: alpha(@theme_fg_color, 0.55); }
+
+.messenger-window button:disabled { opacity: 0.45; }

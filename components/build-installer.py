@@ -28,6 +28,10 @@ with tempfile.TemporaryDirectory() as tmp:
     settings = cfg/'settings.conf'
     text = settings.read_text().replace('branding: debian', 'branding: shadowrealm-os')
     text = text.replace('  - bootloader-config', '  - shadowrealm-os-bootloader-config')
+    # grubcfg rewrites the kernel command line, so apply the branded GRUB
+    # background after it and before the bootloader builds grub.cfg.
+    text = text.replace('  - shadowrealm-os-bootloader-config\n  - grubcfg\n',
+                        '  - grubcfg\n  - shadowrealm-os-bootloader-config\n')
     text = text.replace('  - sources-final', '  - shadowrealm-os-finalize')
     text = text.replace('  - unpackfs', '  - shadowrealm-os-target-check\n  - unpackfs')
     # The complete system and bootloader files are already in the live image.
@@ -35,6 +39,7 @@ with tempfile.TemporaryDirectory() as tmp:
     text = text.replace('  - sources-media\n', '').replace('  - sources-media-unmount\n', '')
     text = text.replace('prompt-install: false', 'prompt-install: true')
     text = text.replace('disable-cancel-during-exec: false', 'disable-cancel-during-exec: true')
+    text = text.replace('  - finished\n', '  - notesqml\n  - finished\n')
     text += '\nhide-back-and-next-during-exec: true\n'
     settings.write_text(text)
     welcome = cfg/'modules/welcome.conf'
@@ -49,6 +54,19 @@ with tempfile.TemporaryDirectory() as tmp:
     welcome.write_text(welcome_text)
     with welcome.open('a') as file:
         file.write('\ninternetCheckUrl: "https://deb.debian.org/debian/"\n')
+    # The final page is only a success screen; put the restart/media sequence
+    # on a dedicated page before it and make the restart opt-in.
+    put(root, 'etc/shadowrealm-os/calamares/modules/finished.conf', '''---
+restartNowMode: user-unchecked
+restartNowCommand: "systemctl -i reboot"
+notifyOnFinished: false
+''')
+    put(root, 'etc/shadowrealm-os/calamares/modules/notesqml.conf', '''---
+qmlSearch: branding
+qmlFilename: finish-notes
+qmlLabel:
+  notes: "Before you restart"
+''')
     put(root, 'etc/shadowrealm-os/calamares/modules/locale.conf', '''---
 useSystemTimezone: true
 adjustLiveTimezone: true
@@ -110,11 +128,75 @@ style:
         logo = archive.extractfile(member).read()
     logo_path = root/'usr/share/calamares/branding/shadowrealm-os/logo.png'
     logo_path.write_bytes(logo)
+    put(root, 'usr/share/calamares/branding/shadowrealm-os/finish-notes.qml', '''import QtQuick 2.0
+Item {
+    anchors.fill: parent
+    Rectangle { anchors.fill: parent; color: "#090910" }
+    Flickable {
+        anchors.fill: parent
+        anchors.margins: 30
+        contentWidth: width
+        contentHeight: content.height
+        clip: true
+        Column {
+            id: content
+            width: parent.width
+            spacing: 14
+            Text {
+                text: qsTr("Before you restart")
+                font.pixelSize: 30; font.bold: true; color: "#f2eff8"
+            }
+            Text {
+                text: qsTr("The installation is complete. Keep the USB drive or DVD in place until you are told to remove it.")
+                width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 16; color: "#c8c1d2"
+            }
+            Rectangle {
+                width: parent.width; height: stepOne.height + 28
+                color: "#15151e"; radius: 7; border.width: 1; border.color: "#595064"
+                Column {
+                    id: stepOne
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
+                    spacing: 4
+                    Text { text: "1. Finish the installer first"; font.pixelSize: 17; font.bold: true; color: "#00dce9" }
+                    Text { text: qsTr("Do not remove the installation media while this window is still open."); width: parent.width; wrapMode: Text.WordWrap; color: "#f2eff8" }
+                }
+            }
+            Rectangle {
+                width: parent.width; height: stepTwo.height + 28
+                color: "#15151e"; radius: 7; border.width: 1; border.color: "#595064"
+                Column {
+                    id: stepTwo
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
+                    spacing: 4
+                    Text { text: "2. Choose when to restart"; font.pixelSize: 17; font.bold: true; color: "#00dce9" }
+                    Text { text: qsTr("Click Next. On the All done page, turn on Restart now and click Done. The restart begins only at that moment."); width: parent.width; wrapMode: Text.WordWrap; color: "#f2eff8" }
+                }
+            }
+            Rectangle {
+                width: parent.width; height: stepThree.height + 28
+                color: "#15151e"; radius: 7; border.width: 1; border.color: "#595064"
+                Column {
+                    id: stepThree
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
+                    spacing: 4
+                    Text { text: "3. Remove the media when the restart screen appears"; font.pixelSize: 17; font.bold: true; color: "#00dce9" }
+                    Text { text: qsTr("The computer will show a large removal screen. Remove the USB drive or DVD then. If the installer starts again, the media was still attached: power off, remove it, and start from the installed disk."); width: parent.width; wrapMode: Text.WordWrap; color: "#f2eff8" }
+                }
+            }
+            Text {
+                text: qsTr("Encrypted installation: keep the recovery key somewhere separate from this computer.")
+                width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 14; color: "#ff8ce5"
+            }
+        }
+    }
+}
+''')
     put(root, 'usr/share/calamares/branding/shadowrealm-os/show.qml', '''import QtQuick 2.0
 import calamares.slideshow 1.0
 Presentation {
     Slide {
-        Rectangle { anchors.fill: parent; color: "#000000" }
+        anchors.fill: parent
+        Rectangle { anchors.fill: parent; color: "#090910" }
         Column {
             anchors.centerIn: parent
             spacing: 16
@@ -140,22 +222,30 @@ Presentation {
     }
 }
 ''')
+    asset_dir = root/'usr/share/shadowrealm-os/installer'
+    asset_dir.mkdir(parents=True, exist_ok=True)
+    for name in ('off', 'on', 'off-disabled', 'on-disabled'):
+        shutil.copyfile(a.source/f'installer-toggle-{name}.png', asset_dir/f'toggle-{name}.png')
     put(root, 'usr/share/shadowrealm-os/installer.qss', '''QWidget { background-color: #000000; color: #f2eff8; }
-QLineEdit, QComboBox, QAbstractItemView { background-color: #15151e; color: #f2eff8; selection-background-color: #80159a; selection-color: white; border: 1px solid #595064; padding: 4px; }
-QPushButton { background-color: #211527; color: #f2eff8; border: 1px solid #73517e; border-radius: 3px; padding: 7px 18px; }
+QLineEdit, QComboBox, QAbstractItemView { background-color: #15151e; color: #f2eff8; selection-background-color: #80159a; selection-color: white; border: 1px solid #595064; padding: 7px; min-height: 30px; }
+QPushButton { background-color: #211527; color: #f2eff8; border: 1px solid #73517e; border-radius: 4px; padding: 9px 20px; }
 QPushButton:hover, QPushButton:focus { border-color: #00dce9; background-color: #302039; }
 QPushButton:disabled { color: #77717e; border-color: #37313d; }
-QCheckBox, QRadioButton { spacing: 8px; }
-QCheckBox::indicator { width: 18px; height: 18px; border: 1px solid #00dce9; background: #15151e; }
-QCheckBox::indicator:checked { background: #bd00cd; border: 2px solid #00dce9; }
-QRadioButton::indicator { width: 18px; height: 18px; border: 1px solid #00dce9; border-radius: 9px; background: #15151e; }
+QCheckBox { spacing: 12px; padding: 8px 3px; font-size: 12pt; font-weight: 600; }
+QCheckBox::indicator { width: 48px; height: 26px; border: none; background: transparent; image: url(/usr/share/shadowrealm-os/installer/toggle-off.png); }
+QCheckBox::indicator:checked { image: url(/usr/share/shadowrealm-os/installer/toggle-on.png); }
+QCheckBox::indicator:disabled { image: url(/usr/share/shadowrealm-os/installer/toggle-off-disabled.png); }
+QCheckBox::indicator:checked:disabled { image: url(/usr/share/shadowrealm-os/installer/toggle-on-disabled.png); }
+QCheckBox:focus { color: #00dce9; }
+QRadioButton { spacing: 9px; padding: 4px 2px; }
+QRadioButton::indicator { width: 22px; height: 22px; border: 1px solid #00dce9; border-radius: 11px; background: #15151e; }
 QRadioButton::indicator:checked { background: #bd00cd; border: 2px solid #00dce9; }
-QCheckBox::indicator:disabled, QRadioButton::indicator:disabled { border-color: #37313d; background: #101017; }
+QRadioButton::indicator:disabled { border-color: #37313d; background: #101017; }
 QCheckBox:disabled, QRadioButton:disabled, QLabel:disabled { color: #77717e; }
-QLineEdit:focus, QComboBox:focus, QAbstractItemView:focus { border: 1px solid #00dce9; }
+QLineEdit:focus, QComboBox:focus, QAbstractItemView:focus { border: 2px solid #00dce9; }
 QLineEdit:disabled, QComboBox:disabled { color: #77717e; background: #101017; border-color: #37313d; }
-QGroupBox { border: 1px solid #595064; border-radius: 4px; margin-top: 10px; padding-top: 8px; }
-QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; color: #00dce9; }
+QGroupBox { border: 1px solid #595064; border-radius: 6px; margin-top: 12px; padding: 14px 10px 10px 10px; font-size: 12pt; }
+QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 6px; color: #00dce9; font-size: 12pt; font-weight: 600; }
 QScrollBar:vertical { background: #101017; width: 12px; }
 QScrollBar::handle:vertical { background: #595064; min-height: 24px; border-radius: 6px; }
 QScrollBar::handle:vertical:hover { background: #00aab5; }
@@ -167,6 +257,7 @@ QToolTip { background: #211527; color: white; border: 1px solid #00dce9; }
 ''')
     for name, body in {
         'shadowrealm-os-bootloader-config': '''import pathlib
+import shutil
 import libcalamares
 def run():
     root=pathlib.Path(libcalamares.globalstorage.value("rootMountPoint"))
@@ -178,10 +269,32 @@ def run():
     folder=root/"etc/initramfs-tools/conf.d"
     folder.mkdir(parents=True,exist_ok=True)
     (folder/"shadowrealm-os-permissions").write_text("UMASK=0077\\n")
+    # Debian's 05_debian_theme falls back to its blue artwork unless
+    # GRUB_BACKGROUND names a real file in the target. The live image has no
+    # /boot/grub, so put a branded wallpaper in the target before running
+    # grub-mkconfig instead of relying on the live root.
+    grub=root/"etc/default/grub"
+    background=root/"boot/grub/shadowrealm-os-background.png"
+    source=root/"usr/share/backgrounds/shadowrealm-os/logo-focused/ShadowRealm-OS-Neon.png"
+    if source.is_file():
+        background.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(source,background)
+    marker="# ShadowRealm-OS boot appearance"
+    if grub.is_file() and background.is_file():
+        lines=[line for line in grub.read_text().splitlines()
+               if not line.startswith("GRUB_BACKGROUND=") and line != marker]
+        lines.extend((marker,"GRUB_BACKGROUND=/boot/grub/shadowrealm-os-background.png"))
+        grub.write_text("\\n".join(lines)+"\\n")
     return None
 ''',
         'shadowrealm-os-target-check': '''import pathlib
+import shutil
 import libcalamares
+
+# Stop before unpackfs writes into a target that cannot hold the system.
+# 20 GB is the installer's advertised minimum; 18 GiB is the same target
+# minus the EFI partition and filesystem overhead.
+MINIMUM_BYTES = 18 * 1024 ** 3
 
 def run():
     value=libcalamares.globalstorage.value("rootMountPoint")
@@ -190,6 +303,10 @@ def run():
     root=pathlib.Path(value).resolve()
     if root==pathlib.Path("/") or not root.is_mount():
         return ("Installation target is not mounted", "The target disk could not be mounted. Files have not been copied. Restart the live session before retrying the installation.")
+    total=shutil.disk_usage(root).total
+    if total < MINIMUM_BYTES:
+        return ("The selected disk is too small",
+                "ShadowRealm-OS needs at least 20 GB of disk space. This target has %.1f GB, so installation stopped before any system files were copied. Choose a larger disk or expand the virtual disk, then restart the installer." % (total / 1024 ** 3))
     return None
 ''',
         'shadowrealm-os-finalize': '''import pathlib

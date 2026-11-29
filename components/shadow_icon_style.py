@@ -36,55 +36,29 @@ def selected_icons(modes, desktop_id, config, requested=None):
 
 
 def repair_panel_glyphs(mode, base):
-    import gi
-    gi.require_version('GdkPixbuf','2.0')
-    from gi.repository import GdkPixbuf
-    base = Path(base)
-    target = base / 'icons' / mode['id']
-    theme = Path.home() / '.local/share/icons' / mode['icons']
-    donor = base / 'icons/neon'
-    sources = list(donor.glob('shadow-panel-*.svg')) if mode.get('unbranded') else []
-    roles = {p.stem: p for p in sources}
-    roles['shadow-panel-bluetooth'] = None
-    roles['shadow-panel-bluetooth-off'] = None
-    ink = mode['foreground'] if mode.get('unbranded') else mode['accent']
-    rgb = [int(ink[i:i+2], 16)/255 for i in (1, 3, 5)]
-    matrix = ' '.join(f'0 0 0 0 {c}' for c in rgb) + ' 0 0 0 1 0'
-    for name, source in roles.items():
-        if name.startswith('shadow-panel-bluetooth'):
-            viewbox = '0 0 24 24'
-            extra = '<path d="M3 3l18 18"/>' if name.endswith('-off') else ''
-            body = f'<g fill="none" stroke="{ink}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2v20l7-6-13-12m0 16 13-12-7-6"/>{extra}</g>'
-        else:
-            root = ET.fromstring(source.read_text())
-            viewbox = root.get('viewBox', '0 0 24 24')
-            drawing = ''.join(ET.tostring(child, encoding='unicode') for child in root)
-            body = f'<defs><filter id="panel-ink" color-interpolation-filters="sRGB"><feColorMatrix values="{matrix}"/></filter></defs><g filter="url(#panel-ink)">{drawing}</g>'
-        def svg(size):
-            return f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="{viewbox}">{body}</svg>'
-        paths = [target / (name+'.svg'), target / (name+'.png')]
-        if theme.is_dir():
-            paths.extend(p for p in theme.rglob(name+'.*') if p.suffix in ('.svg','.png'))
-        for path in paths:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            match = re.search(r'/(\d+)x\d+/', path.as_posix())
-            size = int(match[1]) if match else 24
-            temp = path.with_name(path.name+'.glyph-new')
-            data = svg(size).encode()
-            if path.suffix == '.svg':
-                temp.write_bytes(data)
-            else:
-                loader = GdkPixbuf.PixbufLoader.new_with_type('svg')
-                loader.write(data)
-                loader.close()
-                loader.get_pixbuf().savev(str(temp), 'png', [], [])
-            temp.replace(path)
-    # Older panel launchers ask for the short glyph name; keep both names present.
-    if theme.is_dir():
-        for source in list(theme.rglob('shadowrealm-os-release-shadow-panel-bluetooth*')):
-            short = source.with_name(source.name.replace('shadowrealm-os-release-', '', 1))
-            if not short.exists():
-                short.write_bytes(source.read_bytes())
+    """Use packaged glyph masters; theme switching must not redraw old styles."""
+    import os, shutil
+    base=Path(base)
+    home=Path.home()
+    factory=Path('/usr/share/shadowrealm-os/desktop/runtime/icons')/mode['id']
+    selected=Path('/usr/share/icons')/mode['icons']
+    local=home/'.local/share/icons'/mode['icons']
+    pairs=[(p,base/'icons'/mode['id']/p.name) for p in factory.glob('shadow-panel-*') if p.suffix in ('.svg','.png')]
+    for category in ('apps','status','devices'):
+        for p in selected.glob('*/'+category+'/*'):
+            if p.suffix not in ('.svg','.png'):continue
+            if ('shadow-panel-' in p.stem or (category!='apps' and p.stem.startswith(('nm-','network-','audio-volume-','bluetooth','battery-')))):
+                pairs.append((p,local/p.relative_to(selected)))
+    for source,target in pairs:
+        if not target.parent.resolve().is_relative_to(home.resolve()):continue
+        data=source.read_bytes()
+        if target.is_file() and not target.is_symlink() and target.read_bytes()==data:continue
+        target.parent.mkdir(parents=True,exist_ok=True)
+        temp=target.with_name(target.name+'.glyph-new')
+        try:
+            temp.write_bytes(data);os.replace(temp,target)
+        finally:temp.unlink(missing_ok=True)
+
 
 
 def repair_dock_family(mode, base):

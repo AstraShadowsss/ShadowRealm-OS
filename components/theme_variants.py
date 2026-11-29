@@ -283,7 +283,7 @@ def clone_tree(source, target, palette):
 
 
 def build_variants(root, source, include_icons=True):
-    root, source = Path(root), Path(source)
+    root, source = Path(root).resolve(), Path(source).resolve()
     palettes = json.loads((source / 'theme-palettes.json').read_text())
     desktop = root / 'usr/share/shadowrealm-os/desktop'
     for mode, palette in palettes.items():
@@ -369,9 +369,11 @@ def build_variants(root, source, include_icons=True):
             entry = dict(template)
             entry.update(palette, wallpaper_palette=palette['family'])
             name = palette.get('theme_name', 'ShadowRealm-OS-' + palette['family'])
-            entry.setdefault('theme', name)
-            entry.setdefault('icons', name)
-            entry.setdefault('wm', name)
+            # Each generated palette has its own theme and icon directory.  Do
+            # not inherit the template's identifiers: setdefault would make
+            # every variant point at the donor theme and its palette colors
+            # (for example, Neon resolving to Purple & Black).
+            entry.update(theme=name, icons=name, wm=name)
             modes[mode] = entry
     modes['professional'].update(accent_label='Emerald', widget_background='#172521',
                                  widget_foreground='#edf3ef', widget_accent='#9ec6b7',
@@ -379,12 +381,16 @@ def build_variants(root, source, include_icons=True):
     if modes_file.is_file():
         modes_file.write_text(json.dumps(modes, indent=2) + '\n')
     apply_control_finish(root)
+    apply_window_finish(root, modes)
+    apply_unified_interaction_finish(root, modes)
+    if modes_file.is_file():
+        modes_file.write_text(json.dumps(modes, indent=2) + '\n')
     write_progress_assets(root / 'usr/share/shadowrealm-os/branding', modes)
     for mode, palette in modes.items():
         if not palette.get('unbranded'):
             continue
         family = palette['wallpaper_palette']
-        professional_masters = source.parent / 'branding/professional-masters'
+        professional_masters = Path(__file__).resolve().parent.parent / 'branding/professional-masters'
         if not professional_masters.is_dir():
             professional_masters = source / 'professional-masters'
         for style in ('Satin-Bloom', 'Flowing-Glass', 'Sculpted-Silk'):
@@ -468,11 +474,35 @@ def build_variants(root, source, include_icons=True):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 render_wraith(wraith, target, palette)
     apply_wallpaper_finish(root, source, modes)
+    # The brand family names the circular menu mark (ShadowRealm-OS-Circular-
+    # <family>.png).  Generated palettes carry it, but the shipped base modes
+    # only carry wallpaper_palette, so derive it for every record before icons
+    # and the artwork reproducibility guard index the table by family.
+    for record in modes.values():
+        if not record.get('family'):
+            record['family'] = (record.get('wallpaper_palette')
+                                or record.get('icons', '').removeprefix('ShadowRealm-OS-')
+                                or record.get('theme', '').removeprefix('ShadowRealm-OS-'))
+    if modes_file.is_file():
+        modes_file.write_text(json.dumps(modes, indent=2) + '\n')
     if include_icons:
         from professional_icons import build_professional_icons
         build_professional_icons(root, modes, source)
         if modes_file.is_file():
             modes_file.write_text(json.dumps(modes, indent=2) + '\n')
+            # Keep the packaged catalog aligned with all generated palettes;
+            # otherwise the four Professional variants are installed without
+            # a catalog entry and release checks cannot validate their icons.
+            catalog = {}
+            for mode in modes:
+                folder = desktop / 'runtime/icons' / mode
+                catalog[mode] = sorted({
+                    p.stem.removeprefix('shadow-')
+                    for p in folder.glob('shadow-*.svg')
+                    if not p.stem.startswith('shadow-panel-')
+                })
+            (desktop / 'icon-catalog.json').write_text(json.dumps(catalog, indent=2) + '\n')
+    apply_xfwm4_window_finish(root, modes)
     for record in modes.values():
         if not record.get('unbranded'):
             continue
@@ -482,6 +512,7 @@ def build_variants(root, source, include_icons=True):
             for key,value in [('active_text_color',record['foreground']),('inactive_text_color',record['foreground']),('title_shadow_active','false'),('title_shadow_inactive','false')]:
                 text=re.sub(r'^'+key+r'=.*$',key+'='+value,text,flags=re.M)
             frame.write_text(text)
+    return modes
 
 
 def render_wraith(source, target, palette):
@@ -548,6 +579,192 @@ def apply_wallpaper_finish(root, source, modes):
 
 
 
+
+def apply_window_finish(root, modes):
+    """Set common GTK window chrome across every generated appearance mode.
+
+    XFWM4 frame imagery is separate: this covers GTK-managed/client-side chrome,
+    buttons, hover colors and visible borders for the existing theme families.
+    """
+    for mode, record in modes.items():
+        theme_name = record.get('theme', 'ShadowRealm-OS-' + record.get('family', 'Neon'))
+        theme = root / 'usr/share/themes' / theme_name
+        primary = record.get('accent')
+        secondary = record.get('secondary', primary)
+        bg = record.get('background')
+        fg = record.get('foreground')
+        if not all(isinstance(v,str) and len(v)==7 and v[0]=='#'
+                   and all(c in '0123456789abcdefABCDEF' for c in v[1:])
+                   for v in [primary, secondary, bg, fg]):
+            continue
+        # Window edge uses secondary for Neon, otherwise the theme's principal
+        # accent. Never infer a palette from a matching hex code.
+        chrome = record.get('window_chrome') or (secondary if mode=='neon' else primary)
+        bottom = record.get('window_bottom') or primary
+        if not all(isinstance(v,str) and len(v)==7 and v[0]=='#' for v in (chrome,bottom)):
+            continue
+        record['window_chrome']=chrome
+        record['window_bottom']=bottom
+        # Scoped so desktop panels and ordinary button layouts aren't restyled.
+        css = f"""
+/* ShadowRealm R5 window style */
+@define-color sr_window_chrome {chrome};
+@define-color sr_window_bottom {bottom};
+@define-color sr_window_bg {bg};
+@define-color sr_window_fg {fg};
+window.csd, dialog.csd {{ border: 1px solid @sr_window_chrome; border-bottom: 2px solid @sr_window_bottom; border-radius: 11px; }}
+headerbar, .titlebar {{ background-image: none; border-bottom: 1px solid alpha(@sr_window_chrome,0.36); }}
+headerbar button.titlebutton, headerbar windowcontrols button {{
+    min-width: 24px; min-height: 24px; padding: 0; border-radius: 5px;
+    background-image: none; background-color: mix(@sr_window_bg,@sr_window_fg,0.10);
+    border: 1px solid alpha(@sr_window_chrome,0.8); box-shadow: none;
+}}
+headerbar button.titlebutton:hover, headerbar windowcontrols button:hover {{
+    background-color: mix(@sr_window_bg,@sr_window_bottom,0.20);
+    border-color: @sr_window_bottom; box-shadow: none;
+}}
+headerbar button.titlebutton:active, headerbar windowcontrols button:active {{
+    background-color: mix(@sr_window_bg,@sr_window_bottom,0.30);
+}}
+headerbar button.titlebutton.close, headerbar windowcontrols button.close {{ color: @sr_window_fg; }}
+headerbar button.titlebutton.minimize, headerbar windowcontrols button.minimize,
+headerbar button.titlebutton.maximize, headerbar windowcontrols button.maximize {{ color: @sr_window_bottom; }}
+/* End ShadowRealm R5 window style */
+"""
+        for toolkit in ('gtk-3.0','gtk-4.0'):
+            file = theme / toolkit / 'gtk.css'
+            if file.is_file():
+                current=file.read_text()
+                start=current.find('/* ShadowRealm R5 window style */')
+                if start != -1:
+                    end=current.find('/* End ShadowRealm R5 window style */',start)
+                    if end==-1:
+                        raise ValueError(f'Incomplete existing style in {file}')
+                    end+=len('/* End ShadowRealm R5 window style */')
+                    current=current[:start]+current[end:]
+                file.write_text(current.rstrip()+'\n'+css)
+
+
+# ShadowRealm shared XFWM4 frame rendering v1
+
+def _sr_xfwm4_mix(a, b, fraction):
+    """Blend two validated #RRGGBB colors, returning a solid XPM pixel color."""
+    aa = [int(a[i:i+2], 16) for i in (1, 3, 5)]
+    bb = [int(b[i:i+2], 16) for i in (1, 3, 5)]
+    return '#' + ''.join(f'{round(x * (1-fraction) + y * fraction):02x}' for x, y in zip(aa, bb))
+
+
+def _sr_xfwm4_valid_color(s):
+    return isinstance(s, str) and re.fullmatch(r'#[0-9a-fA-F]{6}', s) is not None
+
+
+def _sr_xfwm4_render_frame(template, colors):
+    """Replace only XPM palette entries, never the pixel grid or geometry."""
+    return re.sub(r'(?m)^("[^"\n]*?\s+c\s+)(#[0-9a-fA-F]{6})("[,]?)$',
+                  lambda m: m.group(1) + colors.get(m.group(2).lower(), m.group(2)) + m.group(3), template)
+
+
+def apply_xfwm4_window_finish(root, modes, components_root=None):
+    """Generate matching XFWM4 V2 frames for each appearance mode.
+
+    Uses the checked-in V2 XPM geometry as the single source of truth.
+    Called AFTER professional icon generation, which can regenerate WM assets.
+    Does not affect system-installed themes unless the build root explicitly
+    points to a staging tree that will later be installed by packaging.
+    """
+    components_root = Path(components_root) if components_root else Path(__file__).resolve().parent
+    master = components_root / 'xfwm4-v2-reference' / 'xfwm4'
+    if not (master / 'themerc').is_file():
+        raise FileNotFoundError(f'XFWM4 V2 source artwork not found: {master}')
+    assets = sorted(master.glob('*.xpm'))
+    if len(assets) < 50:
+        raise ValueError(f'Incomplete XFWM4 master artwork: {master} ({len(assets)} XPM files)')
+    used = set()
+    for mode, rec in modes.items():
+        wm = rec.get('wm')
+        if not isinstance(wm, str) or not wm.startswith('ShadowRealm-OS-') or '/' in wm or '\\' in wm:
+            raise ValueError(f'Unexpected XFWM4 theme name for {mode!r}: {wm!r}')
+        if wm in used:
+            raise ValueError(f'Multiple appearance modes share XFWM4 destination {wm!r}')
+        used.add(wm)
+        bg, fg, accent = (rec.get(k) for k in ('background', 'foreground', 'accent'))
+        chrome = rec.get('window_chrome') or (rec.get('secondary', accent) if mode == 'neon' else accent)
+        bottom = rec.get('window_bottom') or accent
+        if not all(_sr_xfwm4_valid_color(x) for x in (bg, fg, accent, chrome, bottom)):
+            raise ValueError(f'Invalid window/frame palette in {mode!r}')
+        rec['window_chrome'] = chrome
+        rec['window_bottom'] = bottom
+        # The visible full-frame art uses dark backing, a bold chrome outline,
+        # and an independent bottom accent. Light palettes retain light backing.
+        frame_bg = _sr_xfwm4_mix(bg, '#000000', .12 if rec.get('light') else .38)
+        button_bg = _sr_xfwm4_mix(bg, '#000000', .03 if rec.get('light') else .13)
+        button_hover = _sr_xfwm4_mix(button_bg, bottom, .19)
+        button_press = _sr_xfwm4_mix(button_bg, bottom, .30)
+        title_inner = _sr_xfwm4_mix(frame_bg, chrome, .20)
+        inactive = _sr_xfwm4_mix(frame_bg, fg, .35)
+        inactive_text = _sr_xfwm4_mix(bg, fg, .55)
+        ink = '#ffffff' if not rec.get('light') else '#242932'
+        # Literal keys are known source master colors, never a fuzzy color match.
+        colors = {
+            '#090813': frame_bg, '#181326': button_bg,
+            '#d739e1': chrome, '#00d5e9': bottom,
+            '#ece7f9': ink, '#8e84a5': inactive_text,
+            '#5f4b6e': inactive, '#4b5f6f': inactive,
+            '#3f284d': title_inner, '#311d40': button_hover,
+            '#572363': button_press,
+            # Older menu/stick/shade image palettes preserved in V2 reference:
+            '#080710': frame_bg, '#f12be4': chrome,
+            '#00edff': bottom, '#5a3966': title_inner,
+            '#f6ecff': ink,
+        }
+        dest = root / 'usr/share/themes' / wm / 'xfwm4'
+        dest.mkdir(parents=True, exist_ok=True)
+        for asset in assets:
+            text = asset.read_text(encoding='ascii')
+            rendered = _sr_xfwm4_render_frame(text, colors)
+            if '#d739e1' in rendered.lower() and chrome.lower() != '#d739e1':
+                raise ValueError(f'XPM palette replacement failed in {asset}')
+            (dest / asset.name).write_text(rendered, encoding='ascii', newline='\n')
+        # Keep the actual XFWM4 controls and titlebar behavior from the master.
+        config = (master / 'themerc').read_text(encoding='utf-8')
+        for key, value in {
+            'active_text_color': fg,
+            'inactive_text_color': inactive_text,
+            'title_shadow_active': 'false',
+            'title_shadow_inactive': 'false',
+        }.items():
+            if re.search(rf'(?m)^{re.escape(key)}=', config):
+                config = re.sub(rf'(?m)^{re.escape(key)}=.*$', key+'='+value, config)
+            else:
+                config += '\n'+key+'='+value
+        (dest / 'themerc').write_text(config.rstrip()+'\n', encoding='utf-8')
+
+# End ShadowRealm shared XFWM4 frame rendering v1
+
+# ShadowRealm unified GTK interaction generator v1
+def _sr_unified_rules(mode, rec):
+    bg=rec["background"]; fg=rec["foreground"]; accent=rec["accent"]; chrome=rec["window_chrome"]; bottom=rec["window_bottom"]
+    return '\n/* ShadowRealm unified interaction v1 */\n@define-color sr_ui_bg @@BG@@;\n@define-color sr_ui_fg @@FG@@;\n@define-color sr_ui_accent @@ACCENT@@;\n@define-color sr_ui_chrome @@CHROME@@;\n@define-color sr_ui_bottom @@BOTTOM@@;\n/* Preserve theme frames; make common interactive elements Messenger-like. */\nwindow button:not(.titlebutton):not(.flat), dialog button:not(.titlebutton):not(.flat),\nwindow.background button:not(.titlebutton):not(.flat) {\n    background-image:none;\n    background-color:mix(@sr_ui_bg,@sr_ui_fg,0.08);\n    border:1px solid alpha(@sr_ui_accent,0.58);\n    border-radius:7px;\n    box-shadow:none;\n}\nwindow button:not(.titlebutton):not(.flat):hover,\ndialog button:not(.titlebutton):not(.flat):hover,\nwindow.background button:not(.titlebutton):not(.flat):hover {\n    background-color:mix(@sr_ui_bg,@sr_ui_accent,0.17);\n    border-color:@sr_ui_accent;\n    box-shadow:none;\n}\nwindow button:not(.titlebutton):not(.flat):active,\nwindow button:not(.titlebutton):not(.flat):checked,\ndialog button:not(.titlebutton):not(.flat):checked {\n    background-color:mix(@sr_ui_bg,@sr_ui_accent,0.24);\n    border-color:@sr_ui_accent;\n}\nwindow entry:focus, window searchentry:focus, window textview:focus,\nwindow spinbutton:focus, window combobox:focus,\nwindow notebook > header > tabs > tab:checked,\nwindow treeview.view:selected, window row:selected,\nwindow .view:selected, window selection {\n    border-color:@sr_ui_accent;\n    outline-color:alpha(@sr_ui_accent,0.8);\n}\nwindow notebook > header > tabs > tab:checked {\n    box-shadow:inset 0 -2px @sr_ui_accent;\n}\n/* CSD windows are distinct from XFWM4-managed SSD windows. */\nwindow.csd { border:1px solid @sr_ui_chrome; border-bottom:2px solid @sr_ui_bottom; border-radius:10px; }\nheaderbar windowcontrols button, headerbar button.titlebutton {\n    min-width:22px; min-height:22px; padding:0;\n    border:1px solid alpha(@sr_ui_chrome,0.85);\n    border-radius:4px;\n    background-image:none;\n    background-color:mix(@sr_ui_bg,@sr_ui_fg,0.10);\n    box-shadow:none;\n}\nheaderbar windowcontrols button:hover, headerbar button.titlebutton:hover {\n    background-color:mix(@sr_ui_bg,@sr_ui_accent,0.20);\n    border-color:@sr_ui_accent;\n}\n/* End ShadowRealm unified interaction v1 */\n'.replace("@@BG@@",bg).replace("@@FG@@",fg).replace("@@ACCENT@@",accent).replace("@@CHROME@@",chrome).replace("@@BOTTOM@@",bottom)
+
+
+# ShadowRealm unified GTK interaction generator v1
+def apply_unified_interaction_finish(root, modes):
+    from pathlib import Path
+    for mode, rec in modes.items():
+        if not all(isinstance(rec.get(k), str) for k in ('accent','background','foreground')):
+            continue
+        theme = rec.get('theme')
+        if not theme or '/' in theme or '\\' in theme: continue
+        file = root/'usr/share/themes'/theme/'gtk-3.0/gtk.css'
+        if not file.is_file(): continue
+        rules = _sr_unified_rules(mode, rec)
+        text = file.read_text()
+        start = text.find('/* ShadowRealm unified interaction v1 */')
+        if start >= 0:
+            end = text.find('/* End ShadowRealm unified interaction v1 */',start)
+            if end < 0: raise ValueError('Incomplete unified CSS in '+str(file))
+            text = text[:start]+text[end+len('/* End ShadowRealm unified interaction v1 */'):]
+        file.write_text(text.rstrip()+'\n'+rules)
 
 def apply_control_finish(root):
     """Use consistent panel/tab geometry and explicit light-theme text contrast."""

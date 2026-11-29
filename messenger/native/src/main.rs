@@ -1,4 +1,5 @@
 #![recursion_limit = "256"]
+mod window_bounds;
 mod matrix;
 mod vault;
 mod persistence;
@@ -149,7 +150,7 @@ fn about(parent:&gtk::Window){
     let version=gtk::Label::new(Some(&format!("Version {}",env!("CARGO_PKG_VERSION"))));version.set_xalign(0.0);version.add_css_class("messenger-muted");
     titles.append(&title);titles.append(&version);header.append(&titles);root.append(&header);
     let note=gtk::Label::new(Some("A native GTK4 Matrix client for ShadowRealm-OS. Encrypted rooms use Matrix end-to-end encryption."));note.set_wrap(true);note.set_xalign(0.0);note.add_css_class("messenger-muted");
-    let license=gtk::Label::new(Some("Original project code is MIT licensed. Dependency licenses must be collected before binary distribution."));license.set_wrap(true);license.set_xalign(0.0);license.add_css_class("messenger-muted");
+    let license=gtk::Label::new(Some("Original project code is MIT licensed. Dependency notices and source locations are included in /usr/share/doc/shadowrealm-os-messenger/third-party."));license.set_wrap(true);license.set_xalign(0.0);license.add_css_class("messenger-muted");
     let close=gtk::Button::with_label("Close");close.set_halign(gtk::Align::End);let window_copy=window.clone();close.connect_clicked(move|_|{window_copy.close();});
     for widget in [note.upcast_ref::<gtk::Widget>(),license.upcast_ref(),close.upcast_ref()]{root.append(widget);}
     window.set_child(Some(&root));window.present();
@@ -162,7 +163,7 @@ fn build(app:&gtk::Application){
     if let Some(display)=gtk::gdk::Display::default(){let css=gtk::CssProvider::new();css.load_from_data(include_str!("style.css"));gtk::style_context_add_provider_for_display(&display,&css,gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);}
     let (commands,updates)=worker::start();
     let window=gtk::ApplicationWindow::builder().application(app).title("Shadow Messenger").default_width(1180).default_height(760).build();
-    window.set_widget_name("shadow-messenger-main");appearance::attach(&window);
+    window.set_widget_name("shadow-messenger-main");appearance::attach(&window);window_bounds::attach(&window);
     let signed_in=Rc::new(Cell::new(false));
     let chat=Rc::new(RefCell::new(None::<chat_ui::ChatWindow>));
     let selected=Rc::new(RefCell::new(None::<String>));
@@ -309,8 +310,9 @@ fn build(app:&gtk::Application){
     let login_logout=login.logout.clone();let logout_copy=logout.clone();login_logout.connect_clicked(move|_|logout_copy());
     let shell_logout=shell.logout.clone();let logout_copy=logout.clone();shell_logout.connect_clicked(move|_|logout_copy());
 
-    let stack=gtk::Stack::new();stack.set_vexpand(true);stack.set_transition_type(gtk::StackTransitionType::Crossfade);
-    stack.add_named(&login.root,Some("login"));stack.add_named(&shell.root,Some("shell"));stack.set_visible_child_name("login");
+    let stack=gtk::Stack::new();stack.set_vhomogeneous(false);stack.set_hhomogeneous(false);stack.set_vexpand(true);stack.set_transition_type(gtk::StackTransitionType::Crossfade);
+    let shell_scroll=gtk::ScrolledWindow::new();shell_scroll.set_policy(gtk::PolicyType::Automatic,gtk::PolicyType::Automatic);shell_scroll.set_child(Some(&shell.root));
+    stack.add_named(&login.root,Some("login"));stack.add_named(&shell_scroll,Some("shell"));stack.set_visible_child_name("login");
     let file=gtk::gio::Menu::new();file.append(Some("Sign out"),Some("win.sign-out"));file.append(Some("Quit"),Some("win.quit"));
     let view=gtk::gio::Menu::new();view.append(Some("Preferences"),Some("win.preferences"));view.append(Some("Reload theme"),Some("win.reload-theme"));
     let connections=gtk::gio::Menu::new();connections.append(Some("New conversation"),Some("win.new-conversation"));connections.append(Some("Invitations"),Some("win.invitations"));

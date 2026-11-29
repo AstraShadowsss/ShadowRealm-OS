@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """ShadowRealm clean icon-theme rebuild; user overlay, no package deletes."""
 from pathlib import Path
-import argparse, configparser, fcntl, hashlib, json, os, re, subprocess, tempfile
+import argparse, configparser, fcntl, hashlib, json, os, re, subprocess, sys, tempfile
 import legacy_helpers as old
 from gi.repository import Gio, Gtk, GdkPixbuf, GLib
 from render import icon, art_png
@@ -20,6 +20,7 @@ def log(*x):print(*x,flush=True)
 def run(cmd,**kw):return subprocess.run(cmd,check=True,**kw)
 def valid(s):return isinstance(s,str) and bool(VALID.fullmatch(s)) and s not in ('.','..')
 def key(id):return old.appkey(id)
+def menu_key(id):return 'sr-menu-'+hashlib.sha256(id.encode()).hexdigest()[:20]
 def source_art(name,fallback):
     if not name:return None
     img=old.native_image(name)
@@ -78,6 +79,22 @@ def atomic(path,data):
         os.replace(tmp,path)
     finally:Path(tmp).unlink(missing_ok=True)
 
+def sync_icon(root,name,data,cache,force=False):
+    """Keep fixed-size aliases current even when GTK prefers them over SVG."""
+    target=root/'scalable/apps'/(name+'.svg')
+    changed=not target.is_file() or target.read_bytes()!=data
+    rasters=[(n,root/f'{n}x{n}/apps'/(name+'.png')) for n in SIZES]
+    if not (force or changed or any(not p.is_file() for _,p in rasters)):return 0
+    count=0
+    if changed:atomic(target,data);count+=1
+    token=digest(data)
+    for n,path in rasters:
+        identity=(token,n)
+        if identity not in cache:cache[identity]=raster(data,n)
+        pixels=cache[identity]
+        if not path.is_file() or path.read_bytes()!=pixels:atomic(path,pixels);count+=1
+    return count
+
 def load_state():
     p=STATE/'installed.json'
     if not p.exists():return {}
@@ -111,8 +128,29 @@ def native_setup():
     old.native=Gtk.IconTheme.new();old.native.set_custom_theme('hicolor');old.native.set_search_path(paths)
     fallback=Gtk.IconTheme.new();fallback.set_custom_theme('Adwaita');fallback.set_search_path(paths);return fallback
 
+def original_icon_aliases(apps):
+    # Menu entries, Flatpak exports and dock pins commonly keep the vendor's
+    # own icon name (for example librewolf or org.xfce.thunar) instead of our
+    # internal sr-unified key.  Publish the plated artwork under those names in
+    # the per-user overlay as well, so the generated app list applies to every
+    # launcher without rewriting or replacing vendor desktop files.
+    reserved={x for group in old.ROLE_ALIASES.values() for x in group}
+    reserved.update({'folder','folder-open','system-file-manager','utilities-terminal','web-browser'})
+    grouped={}
+    for aid,entry in apps.items():
+        icon=entry.get('original','')
+        if not valid(icon) or icon.startswith('/') or icon in reserved:continue
+        if icon.startswith(('shadow','orbital-dock-','application-','preferences-','system-','folder-','utilities-')):continue
+        grouped.setdefault(icon,[]).append((aid,entry))
+    owners={}
+    for icon,choices in grouped.items():
+        choices.sort(key=lambda item:(item[0]!=icon+'.desktop',len(item[0]),item[0]))
+        owners[icon]=choices[0][1]
+    return owners
+
+
 def plan_apps(previous,fallback):
-    vendors=vendor_launchers();owned=previous.get('managed_launchers',{});saved=previous.get('original_icons',{});apps={};missing=[];visible=set()
+    vendors=vendor_launchers();owned=previous.get('managed_launchers',{});saved=previous.get('original_icons',{});apps={};menu={};missing=[];visible=set();core=set()
     for app in Gio.AppInfo.get_all():
         if not isinstance(app,Gio.DesktopAppInfo) or not app.should_show():continue
         aid=app.get_id();filename=app.get_filename()
@@ -125,9 +163,11 @@ def plan_apps(previous,fallback):
         # Never overwrite a user-owned launcher. Follow vendor updates only for copies we own.
         if managed:
             vendor=vendors.get(aid)
-            if vendor is None:continue
+            if vendor is None:
+                visible.discard(aid);continue
             text=vendor.read_text(encoding='utf-8');fields=old.fields(text)
-            if fields.get('Hidden','').lower()=='true' or fields.get('NoDisplay','').lower()=='true':continue
+            if fields.get('Hidden','').lower()=='true' or fields.get('NoDisplay','').lower()=='true':
+                visible.discard(aid);continue
         original=fields.get('Icon','')
         if original.startswith('sr-unified-') or not original:
             original=fields.get('X-ShadowRealm-OS-OriginalIcon','') or saved.get(aid,'')
@@ -137,14 +177,19 @@ def plan_apps(previous,fallback):
                 try:original=old.fields(vendor.read_text(encoding='utf-8')).get('Icon','')
                 except (OSError,UnicodeError):original=''
         role=role_of(fields,aid)
-        if role or game(fields,aid):continue # core artwork is factory-owned; games stay native
+        if role:core.add(aid);continue # core artwork is factory-owned
         art=source_art(original,fallback)
         custom=STATE/'custom-logos'/(aid+'.png')
         if custom.is_file() and not custom.is_symlink():art=art_png(custom.read_bytes())
         if not art:missing.append(aid);continue
+        # The menu gets a menu-only plated alias. Games and absolute-path
+        # vendor icons keep their native desktop artwork but cannot bypass the
+        # themed border inside the application menu.
+        menu[aid]=art
+        if game(fields,aid):continue
         can_copy=managed or (aid in vendors and not os.path.lexists(local))
         apps[aid]={'original':original,'art':art,'launcher':render_launcher(text,aid,original) if can_copy else None}
-    return apps,visible,vendors,missing
+    return apps,visible,vendors,missing,menu,core
 
 def ensure_index(root):
     root.mkdir(parents=True,exist_ok=True)
@@ -169,15 +214,27 @@ def refresh_panel():
         except (OSError,subprocess.TimeoutExpired):pass
 
 def refresh_installed():
+    # The desktop provisioner replaces factory assets under the same lock.
+    # Custom app outputs must be written after that transaction completes.
+    with (STATE.parent/'provision.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        return _refresh_installed()
+
+def _refresh_installed():
     if os.geteuid()==0:raise RuntimeError('Run as the logged-in user')
     configure()
     if not (B/'appearance-modes.json').is_file():raise RuntimeError('Desktop provisioning has not completed; retry after login')
     modes=json.loads((B/'appearance-modes.json').read_text())
     expected=json.loads((HERE/'palettes.json').read_text())
     if set(modes)!=set(expected) or any(modes[k]['icons']!=expected[k]['icons'] for k in expected):raise RuntimeError('Unexpected palette manifest')
+    # Factory icon colors come from Studio, independently of widget/UI accent
+    # preferences. This is the same palette used by the packaged icon pass.
+    modes={key:dict(record,accent=expected[key]['accent'],secondary=expected[key]['secondary']) for key,record in modes.items()}
     with (STATE/'lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         previous=load_state()
+        raster_migration=previous.get('raster_schema')!=1
+        raster_cache={}
         pending_file=STATE/'pending-launchers.json'
         pending=json.loads(pending_file.read_text()) if pending_file.is_file() else {}
         managed=dict(previous.get('managed_launchers',{}))
@@ -189,21 +246,25 @@ def refresh_installed():
                 actual=digest(p.read_bytes())
                 if actual in (record.get('before'),record.get('after')):managed[aid]=actual
         previous['managed_launchers']=managed
-        apps,visible,vendors,missing=plan_apps(previous,native_setup())
+        apps,visible,vendors,missing,menu,core=plan_apps(previous,native_setup())
         if not visible:raise RuntimeError('No visible desktop applications; refusing to change state')
+        aliases=original_icon_aliases(apps);entry_aliases={}
+        for name,entry in aliases.items():entry_aliases.setdefault(id(entry),[]).append(name)
         current={};managed=dict(previous.get('managed_launchers',{}));changed=0;changed_roots=set()
         # Process files before replacing the launcher; retry safely if interrupted.
         for aid,entry in apps.items():
             sig=digest(entry['art']+json.dumps(modes,sort_keys=True).encode());current[aid]=sig
+            names=[key(aid),*entry_aliases.get(id(entry),())]
             for m in modes.values():
-                root=U/m['icons'];target=root/'scalable/apps'/(key(aid)+'.svg')
-                data=icon(m,logo=entry['art'])
-                if not target.is_file() or target.read_bytes()!=data:
-                    if root not in changed_roots:ensure_index(root);changed_roots.add(root)
-                    if target.is_file() and not target.is_symlink():
-                        backup=STATE/'first-replaced-generated-icons'/target.relative_to(U)
-                        if not backup.exists():atomic(backup,target.read_bytes())
-                    atomic(target,data);changed+=1
+                root=U/m['icons'];data=icon(m,logo=entry['art'])
+                for name in names:
+                    target=root/'scalable/apps'/(name+'.svg')
+                    if not target.is_file() or target.read_bytes()!=data:
+                        if target.is_file() and not target.is_symlink():
+                            backup=STATE/'first-replaced-generated-icons'/target.relative_to(U)
+                            if not backup.exists():atomic(backup,target.read_bytes())
+                    written=sync_icon(root,name,data,raster_cache,raster_migration)
+                    if written:changed_roots.add(root);changed+=written
             if entry['launcher'] is not None:
                 dest=A/aid;new=entry['launcher'];prior=managed.get(aid)
                 if not os.path.lexists(dest) or (dest.is_file() and not dest.is_symlink() and digest(dest.read_bytes())==prior):
@@ -212,6 +273,30 @@ def refresh_installed():
                         atomic(pending_file,json.dumps(pending).encode())
                         atomic(dest,new);changed+=1
                     managed[aid]=digest(new)
+        # A menu-specific key is read by shadow-link before the vendor GIcon.
+        # This covers games, absolute-path icons and Flatpak exports without
+        # changing the desktop icon or the dock artwork.
+        menu_names={}
+        for aid,art in menu.items():
+            name=menu_key(aid);menu_names[aid]=name
+            for m in modes.values():
+                root=U/m['icons'];target=root/'scalable/apps'/(name+'.svg')
+                data=icon(m,logo=art)
+                written=sync_icon(root,name,data,raster_cache,raster_migration)
+                if written:changed_roots.add(root);changed+=written
+        # Entries with unavailable native artwork remain available for a manual
+        # Icon Studio assignment; they must not block unrelated app updates.
+        # Every other visible third-party/Flatpak entry needs its plated menu
+        # alias.  Do not let a future game/absolute-path filter silently drop
+        # it: the application menu would fall back to the unbordered vendor
+        # icon and this bug would only be visible by eye.
+        menu_missing=sorted(set(visible)-set(menu_names)-core-set(missing))
+        if menu_missing:
+            raise RuntimeError('Menu entries missing plated sr-menu icons: '+', '.join(menu_missing[:8]))
+        for aid,name in menu_names.items():
+            for m in modes.values():
+                if not (U/m['icons']/f'scalable/apps/{name}.svg').is_file():
+                    raise RuntimeError(f'Plated menu icon was not written for {aid} in {m["icons"]}')
         for aid,sha in list(managed.items()):
             if not valid(aid):continue
             p=A/aid
@@ -219,19 +304,57 @@ def refresh_installed():
                 if p.is_file() and not p.is_symlink() and digest(p.read_bytes())==sha:p.unlink();changed+=1
                 managed.pop(aid,None)
             elif not p.is_file() or p.is_symlink() or digest(p.read_bytes())!=sha:managed.pop(aid,None)
-        for root in changed_roots:run(['gtk-update-icon-cache','-f','-t',str(root)],stdout=subprocess.DEVNULL)
-        state={'fingerprint':digest(json.dumps(current,sort_keys=True).encode()),'original_icons':{aid:a['original'] for aid,a in apps.items()},'per_app':current,'managed_launchers':managed}
+        for root in changed_roots:
+            ensure_index(root)
+            run(['gtk-update-icon-cache','-f','-t',str(root)],stdout=subprocess.DEVNULL)
+        app_aliases={aid:[key(aid),*entry_aliases.get(id(entry),()),menu_key(aid)] for aid,entry in apps.items()}
+        state={'raster_schema':1,'app_aliases':app_aliases,'fingerprint':digest(json.dumps(current,sort_keys=True).encode()),'original_icons':{aid:a['original'] for aid,a in apps.items()},'original_aliases':sorted(aliases),'menu_icons':menu_names,'per_app':current,'managed_launchers':managed}
         atomic(STATE/'installed.json',(json.dumps(state,sort_keys=True,indent=2)+'\n').encode())
         pending_file.unlink(missing_ok=True)
         log('LOCAL_ICON_SCAN_COMPLETE',len(apps),'MISSING',len(missing),'FILES_CHANGED',changed)
         if missing:log('MISSING_ARTWORK',','.join(missing))
     if changed:refresh_panel()
 
+def watch():
+    from watch import IconWatcher
+    instance=(STATE/'watch.lock').open('a')
+    try:fcntl.flock(instance,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except BlockingIOError:return
+    native_setup()
+    roots=[Path(d)/'applications' for d in os.environ['XDG_DATA_DIRS'].split(':') if d]
+    roots.append(A)
+    def snapshot():
+        managed=load_state().get('managed_launchers',{})
+        sources=dict(vendor_launchers())
+        if A.is_dir():
+            for path in A.glob('*.desktop'):
+                data=path.read_bytes()
+                if digest(data)!=managed.get(path.name):sources['user:'+path.name]=path
+        rows=[];old.native.rescan_if_needed()
+        for identity,path in sorted(sources.items()):
+            data=path.read_bytes();fields=old.fields(data.decode('utf-8',errors='replace'))
+            name=fields.get('Icon','');art=None
+            if name.startswith('/'):art=Path(name)
+            elif name:
+                info=old.native.lookup_icon(name,128,0)
+                if info and info.get_filename():art=Path(info.get_filename())
+            stamp=None
+            if art and art.is_file():
+                stat=art.stat();stamp=(str(art),stat.st_mtime_ns,stat.st_size)
+            rows.append((identity,str(path),digest(data),stamp))
+        return digest(json.dumps(rows,sort_keys=True).encode())
+    watcher=IconWatcher(snapshot,roots,[sys.executable,str(HERE/'rebuild.py'),'--refresh'])
+    watcher.start();loop=GLib.MainLoop()
+    try:loop.run()
+    finally:watcher.stop();instance.close()
+
+
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--refresh',action='store_true',required=True);p.parse_args()
+    p=argparse.ArgumentParser();actions=p.add_mutually_exclusive_group(required=True);actions.add_argument('--refresh',action='store_true');actions.add_argument('--watch',action='store_true');args=p.parse_args()
     configure()
     result=Gtk.init_check()
     if not (result[0] if isinstance(result,tuple) else result):raise SystemExit('Graphical session unavailable; retry after login')
-    refresh_installed()
+    if args.watch:watch()
+    else:refresh_installed()
 
 if __name__=='__main__':main()

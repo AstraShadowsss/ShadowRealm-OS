@@ -2,8 +2,45 @@ static const char*basefile(const char*name){static char p[4096];snprintf(p,sizeo
 static int prepare_icons(void){GError*e=NULL;GdkPixbuf*p=gdk_pixbuf_new_from_file(basefile("logo.png"),&e);if(!p){fprintf(stderr,"Logo: %s\n",e?e->message:"not found");return 1;}GdkPixbuf*q=gdk_pixbuf_scale_simple(p,64,64,GDK_INTERP_BILINEAR);gdk_pixbuf_save(q,basefile("icons/shadow-menu.png"),"png",NULL,NULL);g_object_unref(q);g_object_unref(p);return 0;}
 static int fetch(void){GdkPixbuf*p=gdk_pixbuf_new_from_file(basefile("logo.png"),NULL);if(!p)return 1;GdkPixbuf*q=gdk_pixbuf_scale_simple(p,30,28,GDK_INTERP_BILINEAR);g_object_unref(p);struct utsname un;uname(&un);char host[128];gethostname(host,sizeof host);host[sizeof host-1]=0;char meta[14][160];memset(meta,0,sizeof meta);snprintf(meta[0],sizeof meta[0],"%s@%s",g_get_user_name(),host);strcpy(meta[1],"------------------------------");strcpy(meta[2],"OS:     ShadowRealm-OS Linux");snprintf(meta[3],sizeof meta[3],"KERNEL: %.28s",un.release);strcpy(meta[4],"DE:     XFCE / Shadow Link");strcpy(meta[5],"WM:     Xfwm4");strcpy(meta[6],"THEME:  ShadowRealm-OS Neon");strcpy(meta[7],"ICONS:  ShadowRealm-OS Cyber");strcpy(meta[8],"TERM:   ShadowRealm-OS / VTE");double up=0;FILE*f=fopen("/proc/uptime","r");if(f){fscanf(f,"%lf",&up);fclose(f);}snprintf(meta[9],sizeof meta[9],"UPTIME: %dd %dh %dm",(int)up/86400,(int)up/3600%24,(int)up/60%60);snprintf(meta[10],sizeof meta[10],"CPU:    %ld logical cores",sysconf(_SC_NPROCESSORS_ONLN));refresh_stats();snprintf(meta[11],sizeof meta[11],"RAM:    %.0f%% used",ram);strcpy(meta[13],"// SHADOW LINK //");printf("\033[2J\033[H\n");for(int row=0;row<14;row++){printf(" %30s  \033[38;2;%s%s\033[0m\n","",row?"0;238;255m":"255;18;235m",meta[row]);}printf("\033]777;shadow-logo\a\n");g_object_unref(q);return 0;}
 static void action(GtkButton*b,gpointer p){GError*e=NULL;g_spawn_command_line_async(p,&e);if(e){GtkWidget*m=gtk_message_dialog_new(NULL,0,GTK_MESSAGE_ERROR,GTK_BUTTONS_CLOSE,"%s",e->message);gtk_dialog_run(GTK_DIALOG(m));gtk_widget_destroy(m);g_error_free(e);}}
-static GtkWidget*heading(const char*title,const char*subtitle){GtkWidget*row=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,12);GdkPixbuf*p=gdk_pixbuf_new_from_file_at_scale(basefile("logo.png"),56,56,TRUE,NULL);if(p){gtk_box_pack_start(GTK_BOX(row),gtk_image_new_from_pixbuf(p),FALSE,FALSE,0);g_object_unref(p);}GtkWidget*col=gtk_box_new(GTK_ORIENTATION_VERTICAL,4);GtkWidget*l=gtk_label_new(NULL);gtk_label_set_text(GTK_LABEL(l),title);gtk_style_context_add_class(gtk_widget_get_style_context(l),"shadow-app-heading");gtk_widget_set_halign(l,GTK_ALIGN_START);gtk_box_pack_start(GTK_BOX(col),l,FALSE,FALSE,0);l=gtk_label_new(subtitle);gtk_widget_set_halign(l,GTK_ALIGN_START);gtk_box_pack_start(GTK_BOX(col),l,FALSE,FALSE,0);gtk_box_pack_start(GTK_BOX(row),col,TRUE,TRUE,0);return row;}
-static GtkWidget*page(const char*name,const char*subtitle,GtkWidget**box){GtkWidget*w=gtk_window_new(GTK_WINDOW_TOPLEVEL);setting_window_visual(w);gtk_window_set_title(GTK_WINDOW(w),name);gtk_window_set_default_size(GTK_WINDOW(w),590,430);gtk_window_set_position(GTK_WINDOW(w),GTK_WIN_POS_CENTER);*box=gtk_box_new(GTK_ORIENTATION_VERTICAL,15);gtk_container_set_border_width(GTK_CONTAINER(*box),20);gtk_container_add(GTK_CONTAINER(w),*box);gtk_box_pack_start(GTK_BOX(*box),heading(name,subtitle),FALSE,FALSE,0);g_signal_connect(w,"destroy",G_CALLBACK(gtk_main_quit),NULL);return w;}
+static void heading_logo(GtkSettings *settings,GParamSpec *spec,gpointer data)
+{
+    (void)spec;gchar *theme=NULL;
+    g_object_get(settings,"gtk-theme-name",&theme,NULL);
+    gboolean plain=theme&&g_str_has_prefix(theme,"ShadowRealm-OS-Professional");
+    g_free(theme);
+    gtk_image_set_from_icon_name(GTK_IMAGE(data),plain?"preferences-system-symbolic":"shadowrealm-os-logo",GTK_ICON_SIZE_DIALOG);
+    gtk_image_set_pixel_size(GTK_IMAGE(data),plain?40:56);
+}
+static GtkWidget*heading(const char*title,const char*subtitle)
+{
+    GtkWidget *row=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,12),*image=gtk_image_new();
+    GtkSettings *settings=gtk_settings_get_default();heading_logo(settings,NULL,image);
+    g_signal_connect_object(settings,"notify::gtk-theme-name",G_CALLBACK(heading_logo),image,0);
+    gtk_box_pack_start(GTK_BOX(row),image,FALSE,FALSE,0);
+    GtkWidget *col=gtk_box_new(GTK_ORIENTATION_VERTICAL,4),*label=gtk_label_new(title);
+    gtk_style_context_add_class(gtk_widget_get_style_context(label),"shadow-app-heading");
+    gtk_widget_set_halign(label,GTK_ALIGN_START);gtk_box_pack_start(GTK_BOX(col),label,FALSE,FALSE,0);
+    label=gtk_label_new(subtitle);gtk_widget_set_halign(label,GTK_ALIGN_START);
+    gtk_box_pack_start(GTK_BOX(col),label,FALSE,FALSE,0);gtk_box_pack_start(GTK_BOX(row),col,TRUE,TRUE,0);
+    return row;
+}
+
+static void page_icon(GtkWidget *window, const char *title)
+{
+    const char *role = "control-center";
+    const char *roles[][2] = {
+        {"Shadow Widgets", "widgets"}, {"Shadow Calendar", "calendar"},
+        {"Shadow Clock", "clock"}, {"Shadow Calculator", "calculator"},
+        {"Shadow Network", "network"}, {"Shadow Audio", "audio"},
+        {"Shadow Bluetooth", "bluetooth"}, {"Shadow Shield", "shield"}
+    };
+    for (guint i = 0; i < G_N_ELEMENTS(roles); i++)
+        if (!g_ascii_strcasecmp(title, roles[i][0])) { role = roles[i][1]; break; }
+    char *icon = g_strconcat("shadowrealm-os-app-", role, NULL);
+    gtk_window_set_icon_name(GTK_WINDOW(window), icon);
+    g_free(icon);
+}
+static GtkWidget*page(const char*name,const char*subtitle,GtkWidget**box){GtkWidget*w=gtk_window_new(GTK_WINDOW_TOPLEVEL);setting_window_visual(w);gtk_window_set_title(GTK_WINDOW(w),name);page_icon(w,name);shadow_window_fit(GTK_WINDOW(w));gtk_window_set_default_size(GTK_WINDOW(w),590,430);gtk_window_set_position(GTK_WINDOW(w),GTK_WIN_POS_CENTER);*box=gtk_box_new(GTK_ORIENTATION_VERTICAL,15);gtk_container_set_border_width(GTK_CONTAINER(*box),20);gtk_container_add(GTK_CONTAINER(w),*box);gtk_box_pack_start(GTK_BOX(*box),heading(name,subtitle),FALSE,FALSE,0);g_signal_connect(w,"destroy",G_CALLBACK(gtk_main_quit),NULL);return w;}
 typedef struct {
     const char *name;
     const char *description;
@@ -140,6 +177,7 @@ static void controls(void)
     GtkWidget *box;
     GtkWidget *window = page("Shadow Control Center", "Desktop and system settings", &box);
     gtk_window_set_default_size(GTK_WINDOW(window), 640, 580);
+    gtk_window_set_icon_name(GTK_WINDOW(window), "shadowrealm-os-app-control-center");
     gtk_style_context_add_class(gtk_widget_get_style_context(window), "shadow-control-center");
     GtkWidget *search = gtk_search_entry_new();
     gtk_entry_set_placeholder_text(GTK_ENTRY(search), "Search settings");

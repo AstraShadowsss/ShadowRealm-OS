@@ -1,6 +1,7 @@
 #define _DEFAULT_SOURCE
 #include <sys/prctl.h>
 #include <gtk/gtk.h>
+#include "window-bounds.h"
 #include <vte/vte.h>
 #include <sys/utsname.h>
 #include <unistd.h>
@@ -281,7 +282,7 @@ static void terminal_theme_changed(GtkSettings *settings,GParamSpec *spec,gpoint
  gchar *brand_path=g_build_filename(g_get_home_dir(),".local","share","shadow-link","term.png",NULL);GdkPixbuf*newlogo=gdk_pixbuf_new_from_file_at_scale(brand_path,88,88,TRUE,NULL);if(newlogo&&a->logo_image){gtk_image_set_from_pixbuf(GTK_IMAGE(a->logo_image),newlogo);}if(newlogo)g_object_unref(newlogo);g_free(brand_path);
  if(a->logo_image){gtk_widget_set_no_show_all(a->logo_image,unbranded);gtk_widget_set_visible(a->logo_image,!unbranded);}
  if(a->notebook){int pages=gtk_notebook_get_n_pages(GTK_NOTEBOOK(a->notebook));for(int i=0;i<pages;i++){VteTerminal*t=VTE_TERMINAL(gtk_notebook_get_nth_page(GTK_NOTEBOOK(a->notebook),i));if(t){vte_terminal_set_colors(t,&fg,&bg,NULL,0);vte_terminal_set_color_cursor(t,&cursor);}}}
- {gchar *p=g_build_filename(g_get_home_dir(),".local","share","shadow-link","icons","current","shadow-terminal.png",NULL);gtk_window_set_icon_from_file(GTK_WINDOW(a->window),p,NULL);g_free(p);}
+ gtk_window_set_icon_name(GTK_WINDOW(a->window),"shadowrealm-os-app-terminal");
 }
 
 int main(int argc, char **argv) {prctl(PR_SET_NAME,"Terminal",0,0,0);
@@ -335,15 +336,14 @@ int main(int argc, char **argv) {prctl(PR_SET_NAME,"Terminal",0,0,0);
     app.css=g_object_ref(css);
     app.zoom = 1;
     app.window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    shadow_window_fit(GTK_WINDOW(app.window));
     gtk_window_set_title(GTK_WINDOW(app.window), window_title);
     GdkVisual *rgba=gdk_screen_get_rgba_visual(gtk_widget_get_screen(app.window));if(rgba)gtk_widget_set_visual(app.window,rgba);
     gtk_widget_set_app_paintable(app.window,TRUE);gtk_widget_set_name(app.window,"shadow-terminal-window");
     GtkCssProvider *transparent=gtk_css_provider_new();gtk_css_provider_load_from_data(transparent,"#shadow-terminal-window, #shadow-root {background-color:transparent;background-image:none;} #shadow-header {background-color:rgba(0,0,0,0.98);} vte-terminal, vte-terminal:backdrop {background-color:transparent;color:#e5e7eb;}",-1,NULL);gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),GTK_STYLE_PROVIDER(transparent),GTK_STYLE_PROVIDER_PRIORITY_APPLICATION+1);g_object_unref(transparent);
 
     gtk_window_set_default_size(GTK_WINDOW(app.window), 930, 560);
-    gchar *app_icon=g_build_filename(home,".local","share","shadow-link","icons","current","shadow-terminal.png",NULL);
-    if (!gtk_window_set_icon_from_file(GTK_WINDOW(app.window),app_icon,NULL)) gtk_window_set_icon_name(GTK_WINDOW(app.window),"utilities-terminal");
-    g_free(app_icon);
+    gtk_window_set_icon_name(GTK_WINDOW(app.window),"shadowrealm-os-app-terminal");
     g_signal_connect(app.window,"destroy",G_CALLBACK(gtk_main_quit),NULL);
     g_signal_connect(app.window,"key-press-event",G_CALLBACK(keypress),&app);
 

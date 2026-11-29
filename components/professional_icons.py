@@ -95,6 +95,8 @@ def build_professional_icons(root, modes, source=None):
             if not prefix:
                 continue
             role = stem.removeprefix(prefix)
+            if role == 'appearance':
+                role = 'theme'
             if role not in glyphs:
                 continue
             match = re.search(r'/(\d+)x\d+/', p.as_posix())
@@ -110,7 +112,7 @@ def build_professional_icons(root, modes, source=None):
             'gnome-fs-trash-full': 'trash', 'gnome-fs-trash-empty': 'trash',
             'drive-harddisk': 'disk',
         }
-        ui_roles = {'preferences-desktop-theme': 'settings', 'applications-system': 'settings'}
+        ui_roles = {'preferences-desktop-theme': 'theme', 'applications-system': 'settings'}
         for p in theme.rglob('*'):
             if p.suffix not in ('.svg', '.png') or not p.is_file() or p.stem not in ui_roles:
                 continue

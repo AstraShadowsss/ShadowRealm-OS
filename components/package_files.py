@@ -3,6 +3,34 @@ import os
 from pathlib import Path
 import stat
 import tempfile
+import hashlib
+import re
+import subprocess
+
+
+def deduplicate_icons(root):
+    """Store identical aliases once per package, without crossing ownership."""
+    root=Path(root)
+    anchors={}
+    saved=0
+    for directory in (root/'usr/share/icons',root/'usr/share/shadowrealm-os/desktop/runtime/icons'):
+        if not directory.is_dir():continue
+        for path in sorted(directory.rglob('*')):
+            if path.is_symlink() or path.suffix not in ('.svg','.png') or not path.is_file():continue
+            details=path.stat()
+            key=(details.st_size,stat.S_IMODE(details.st_mode),hashlib.sha256(path.read_bytes()).digest())
+            prior=anchors.get(key)
+            if prior is None:
+                anchors[key]=path
+                continue
+            if os.path.samefile(prior,path):continue
+            temporary=path.with_name(path.name+'.package-link')
+            try:
+                os.link(prior,temporary)
+                os.replace(temporary,path)
+                saved+=details.st_size
+            finally:temporary.unlink(missing_ok=True)
+    return saved
 
 
 def normalize_scripts(roots):
@@ -53,6 +81,15 @@ def prepare_package(root):
             elif path.is_file():
                 executable = bool(stat.S_IMODE(path.stat().st_mode) & 0o111)
                 path.chmod(0o755 if executable else 0o644)
+    deduplicate_icons(root)
+    control=root/'DEBIAN/control'
+    if control.is_file():
+        size=subprocess.check_output(['du','-sk','--exclude=DEBIAN',str(root)],text=True).split()[0]
+        text=re.sub(r'^Installed-Size:.*\n?','',control.read_text(),flags=re.M)
+        maintainer=Path(__file__).with_name('MAINTAINER')
+        if maintainer.is_file():
+            text=re.sub(r'^Maintainer:.*$',lambda _: 'Maintainer: '+maintainer.read_text().strip(),text,flags=re.M)
+        control.write_text(text.rstrip()+'\nInstalled-Size: '+size+'\n')
     return changed
 
 

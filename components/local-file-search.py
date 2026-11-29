@@ -51,9 +51,13 @@ def find_files(folder, query, cancelled=lambda: False):
 def desktop_search():
     import gi
     gi.require_version("Gtk", "3.0")
+    gi.require_version('Gdk', '3.0')
     from gi.repository import Gdk, Gio, GLib, Gtk
 
     window = Gtk.Window(title="Local Search", default_width=560, default_height=420)
+    window.set_icon_name("shadowrealm-os-app-search")
+    from shadow_effects import fit_window
+    fit_window(window)
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=12)
     window.add(box)
     query = Gtk.SearchEntry(placeholder_text="Search file names or settings")

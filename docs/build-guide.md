@@ -7,19 +7,22 @@ ShadowRealm-OS is a customized Debian 13 desktop. Its original desktop, artwork,
 - `components/`: editable C/Python/shell code, root helpers, theme asset packs and coordinated palette variants, native component builders and the exact upstream Xfce panel source plus ShadowRealm-OS patch.
 - `games/`: nine Linux games, package builder, icons and rules tests.
 - `release/shadowrealm-os-live/`: AMD64 live/installer build, defaults, sanitization and inspection scripts.
-- Third-party source archives are in the local Project / Rebuild Files / Third-party Sources directory, or the matching SourceForge source distribution.
+- Third-party source archives are in the local Project / Rebuild Files / Third-party Sources directory, or the matching source links in THIRD_PARTY_LICENSES.md.
 
 Keep these directories together with the project guide. Generated ISO images and their checksums belong in the separate ShadowRealm-OS Release folder.
 
 ## Build custom packages
 
+Messenger needs Rust 1.96 or later. Install the minimal toolchain through [rustup](https://rust-lang.org/install), then select the pinned build version with `rustup toolchain install 1.96.0 --profile minimal` and `rustup override set 1.96.0` in the checkout. Its builder collects dependency notices and source links for the packaged binary. Large appearance inputs are downloaded from the pinned release assets and verified before use.
+
 Use a disposable Debian 13 AMD64 VM with at least 4 GB RAM and 45 GB available disk space. The build commands do not read a personal desktop account. Install the development tools:
 
 ```sh
 sudo apt-get update
-sudo apt-get install build-essential dpkg-dev pkg-config python3 python3-apt python3-gi python3-pil gettext libgtk-3-dev libvte-2.91-dev libxfce4ui-2-dev libxfce4util-dev libxfconf-0-dev libexo-2-dev libwnck-3-dev libgarcon-1-dev libgarcon-gtk3-1-dev libdbusmenu-gtk3-dev libgtk-layer-shell-dev libxfce4windowing-0-dev live-build xorriso squashfs-tools cryptsetup lvm2 librsvg2-bin
+sudo apt-get install build-essential dpkg-dev pkg-config python3 python3-apt python3-gi python3-pil gettext libgtk-3-dev libvte-2.91-dev libxfce4ui-2-dev libxfce4util-dev libxfconf-0-dev libexo-2-dev libwnck-3-dev libgarcon-1-dev libgarcon-gtk3-1-dev libdbusmenu-gtk3-dev libgtk-layer-shell-dev libxfce4windowing-0-dev live-build xorriso squashfs-tools cryptsetup lvm2 librsvg2-bin libgtk-4-dev libdbus-1-dev libsqlite3-dev libssl-dev
 export TMPDIR=/var/tmp
 mkdir -p outputs
+python3 components/fetch-build-inputs.py
 python3 components/build-packages.py components outputs
 python3 components/build-artwork.py components outputs
 python3 components/build-experience.py components outputs
@@ -32,7 +35,7 @@ python3 games/build-debs.py outputs
 bash messenger/build-deb.sh outputs
 ```
 
-The games builder produces nine independently removable DEBs in `outputs/`. Keep earlier package revisions in a separate directory. For the r5 development set, `DESKTOP_VERSION` is 0.2.23, `ARTWORK_VERSION` is 0.2.7, `ASSET_VERSION` gives Terminal 0.2.4 (tabs and Ctrl+V paste), security is 0.2.1, installer settings are 0.2.2, Messenger is 0.1.1, and the distro identity package is 2026.11-4. Use each component's version file as the build authority and increment its version before publishing an updated package. Artwork 0.2.7 is the r5 image and signed-feed package; 0.2.6 remains available to older installed systems. Do not replace either published filename.
+The games builder produces nine independently removable DEBs in `outputs/`. Keep earlier package revisions in a separate directory. The current r5 candidates target desktop 0.2.32, artwork 0.2.26, experience tools 0.2.1 and Messenger 0.1.2. Terminal is 0.2.5, security 0.2.1, installer settings 0.2.6 and distro identity 2026.11-4. Candidate builds are not evidence of publication or installer validation. Use each component's version file as the build authority and increment its version before publishing an updated package. Do not replace a published package filename.
 
 Shadow Messenger is the native GTK4 Matrix client shipped with the desktop. Its package depends on `gnome-keyring` and installs `shadow-messenger-app` icons for all twelve palettes. Regenerate those icons after a palette change with `python3 messenger/packaging/build-icons.py branding/palettes.json messenger/packaging/icons`, then inspect `contact-sheet.png` before rebuilding the DEB.
 

@@ -1,6 +1,6 @@
 # Shadow Messenger
 
-A native GTK4 Matrix client for ShadowRealm-OS. Version 0.1.1 is included in the r5 development image and the signed package feed as a test-account preview; the public r4 ISO does not include it. Broader provider, interoperability and hardware coverage remain under validation.
+A native GTK4 Matrix client for ShadowRealm-OS. Version 0.1.2 is being validated for r5 as a test-account preview; the public r4 ISO does not include Messenger. Broader provider, interoperability and hardware coverage remain under validation.
 
 ## Current implementation
 
@@ -26,7 +26,7 @@ One account worker owns the session. Network and keyring work run outside GTK, w
 
 ## Build and checks
 
-Build dependencies include Rust 1.96, GTK 4.8 or later development libraries, pkg-config, a C compiler, OpenSSL, SQLite and D-Bus development libraries. Cargo lockfiles are included. Original project code uses MIT; dependency licenses must be collected before binary distribution.
+Build dependencies include Rust 1.96, GTK 4.8 or later development libraries, pkg-config, a C compiler, OpenSSL, SQLite and D-Bus development libraries. Cargo lockfiles are included. Original project code uses MIT. The package builder collects pinned dependency notices, license texts and source locations into /usr/share/doc/shadowrealm-os-messenger/third-party.
 
 ```sh
 cargo test --locked --manifest-path core/Cargo.toml

@@ -24,7 +24,7 @@ done
 cp "$packages/shadowrealm-os-release_2026.11-4_all.deb" "$root/tmp/shadowrealm-os-final-packages/"
 find "$packages" -maxdepth 1 -name '*-1_all.deb' ! -name 'shadowrealm-os-release*' -exec cp {} "$root/tmp/shadowrealm-os-final-packages/" \;
 test "$(find "$root/tmp/shadowrealm-os-final-packages" -name '*.deb' | wc -l)" = 18
-chroot "$root" /bin/sh -c 'apt-get install --reinstall -y /tmp/shadowrealm-os-final-packages/*.deb'
+chroot "$root" /bin/sh -c 'dpkg -i /tmp/shadowrealm-os-final-packages/*.deb'
 ln -sfn ../usr/lib/os-release "$root/etc/os-release"
 chmod 755 "$root/usr/share/doc/shadowrealm-os-desktop/vendor-notices"
 # Keep the selected VLC/Shutter applications without duplicate menu programs.

@@ -58,12 +58,7 @@ class Panel(Gtk.Application):
    GLib.source_remove(timer)
   self.window.connect('destroy',stop)
  def brand(self):
-  try:mode=(HOME/'.config/shadowrealm-os/appearance-mode').read_text().strip()
-  except OSError:mode='neon'
-  for icon in (BASE/'icons'/mode/('shadow-'+self.mode+'.png'),BASE/'icons'/('shadow-'+self.mode+'.png')):
-   if icon.is_file():
-    try:self.window.set_icon_from_file(str(icon));break
-    except (GLib.Error,OSError):pass
+  self.window.set_icon_name('shadowrealm-os-app-'+self.mode)
  def button(self,box,label,callback):
   b=Gtk.Button(label=label);b.connect('clicked',callback);box.pack_start(b,False,False,0);return b
  def async_run(self,fn,done):

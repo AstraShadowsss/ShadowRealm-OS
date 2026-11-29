@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Install ShadowRealm-OS defaults for an individual desktop account."""
 import hashlib
+import re
 import importlib.util
 import json
 import fcntl
@@ -101,9 +102,7 @@ def refresh_corridor_wallpapers(home, payload):
     write_default(marker, "1\n")
 
 
-def refresh_control_finish(home, system_share):
-    start = "/* ShadowRealm control finish */"
-    end = "/* End ShadowRealm control finish */"
+def _refresh_css_finish(home, system_share, start, end):
     for shipped in (system_share / "themes").glob("ShadowRealm-OS-*/gtk-*/gtk.css"):
         local = home / ".themes" / shipped.relative_to(system_share / "themes")
         if (not local.is_file() or local.is_symlink() or
@@ -131,6 +130,102 @@ def refresh_control_finish(home, system_share):
             temporary.unlink(missing_ok=True)
 
 
+def refresh_control_finish(home, system_share):
+    start = "/* ShadowRealm control finish */"
+    end = "/* End ShadowRealm control finish */"
+    _refresh_css_finish(home, system_share, start, end)
+
+
+def refresh_unified_finish(home, system_share):
+    start = "/* ShadowRealm unified interaction v1 */"
+    end = "/* End ShadowRealm unified interaction v1 */"
+    _refresh_css_finish(home, system_share, start, end)
+
+
+def refresh_xfwm4_frames(home, system_share):
+    """Keep factory window frames following the installed artwork.
+
+    Xfwm prefers ~/.themes over /usr/share/themes. The desktop seeds a local
+    theme copy for editable GTK styles, but the Xfwm subtree is factory-owned.
+    A symlink makes artwork upgrades take effect on the next Xfwm reload
+    instead of leaving the old local frame in place.
+    """
+    for source in sorted((system_share / "themes").glob("ShadowRealm-OS-*/xfwm4")):
+        theme = home / ".themes" / source.parent.name
+        if (source.is_symlink() or not source.is_dir() or
+                theme.is_symlink() or not theme.is_dir()):
+            continue
+        destination = theme / "xfwm4"
+        if destination.is_symlink() and destination.resolve() == source.resolve():
+            continue
+        if destination.is_symlink() or destination.is_file():
+            destination.unlink()
+        elif destination.is_dir():
+            shutil.rmtree(destination)
+        destination.symlink_to(source, target_is_directory=True)
+
+
+MENU_ICON_NAMES = {
+    "shadow-menu",
+    "shadowrealm-os-release-shadow-menu",
+    "shadowrealm-os-dock-menu",
+    "shadowrealm-os-app-menu",
+    "shadow-dock-launcher",
+    "orbital-dock-menu",
+    "orbital-dock-launcher",
+    "shadowrealm-os-release-orbital-dock-launcher",
+    "shadowrealm-os-dock-launcher",
+}
+
+
+def refresh_factory_menu_icons(home, system_share):
+    """Refresh only the brand menu aliases in the per-user icon themes."""
+    manifest = home / ".local/share/shadow-link/appearance-modes.json"
+    if not manifest.is_file():
+        return
+    modes = json.loads(manifest.read_text())
+    for record in modes.values():
+        icons = record.get("icons")
+        if not isinstance(icons, str):
+            continue
+        source_root = system_share / "icons" / icons
+        target_root = home / ".local/share/icons" / icons
+        if not source_root.is_dir():
+            continue
+        for name in MENU_ICON_NAMES:
+            for source in source_root.rglob(name + ".*"):
+                if (not source.is_file() or source.is_symlink() or
+                        "apps" not in source.parts):
+                    continue
+                target = target_root / source.relative_to(source_root)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if target.is_symlink() or (target.is_file() and target.read_bytes() == source.read_bytes()):
+                    continue
+                temporary = target.with_name(target.name + ".factory-new")
+                try:
+                    shutil.copy2(source, temporary)
+                    os.replace(temporary, target)
+                finally:
+                    temporary.unlink(missing_ok=True)
+
+
+def custom_icon_names(home):
+    """Keep saved Studio overrides separate from replaceable factory assets."""
+    directory=Path(home)/'.local/state/shadowrealm-os/icon-rebuild-v3'
+    try:state=json.loads((directory/'installed.json').read_text())
+    except (OSError,ValueError):state={}
+    protected=set()
+    for logo in (directory/'custom-logos').glob('*.png'):
+        identity=logo.stem
+        if not re.fullmatch(r'[A-Za-z0-9_.+-]+',identity):continue
+        token=hashlib.sha256(identity.encode()).hexdigest()[:20]
+        protected.update({'sr-menu-'+token,'sr-unified-'+token})
+        protected.update(state.get('app_aliases',{}).get(identity,[]))
+        original=state.get('original_icons',{}).get(identity)
+        if original in state.get('original_aliases',[]):protected.add(original)
+    return protected
+
+
 def _provision_unlocked(home, payload=PAYLOAD, system_share=Path("/usr/share")):
     base = home / ".local/share/shadow-link"
     cfg = home / ".config/shadowrealm-os"
@@ -154,11 +249,23 @@ def _provision_unlocked(home, payload=PAYLOAD, system_share=Path("/usr/share")):
         target.symlink_to(source)
     # Package-owned assets have a separate version from user settings. Refresh
     # only shipped filenames; never replace unrelated user wallpapers or icons.
-    asset_marker = home / ".local/state/shadowrealm-os/icon-catalog-v5"
-    if marker.is_file() and not asset_marker.is_file():
+    asset_marker = home / ".local/state/shadowrealm-os/icon-catalog-v10"
+    artwork_version=system_share/'shadowrealm-os/branding/artwork-version'
+    runtime_version=payload/'runtime-version'
+    asset_version='schema-10\n'+(runtime_version.read_text().strip() if runtime_version.is_file() else 'legacy-runtime')+'\n'+(artwork_version.read_text().strip() if artwork_version.is_file() else 'legacy-artwork')+'\n'
+    def record_assets():
+        asset_marker.parent.mkdir(parents=True,exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=asset_marker.parent,delete=False) as temp:
+            temp.write(asset_version.encode());temporary=Path(temp.name)
+        try:os.replace(temporary,asset_marker)
+        finally:temporary.unlink(missing_ok=True)
+    if marker.is_file() and (not asset_marker.is_file() or asset_marker.read_text()!=asset_version):
+        protected_icons=custom_icon_names(home)
         def refresh_owned(source, destination):
             for original in source.rglob("*"):
                 if original.is_symlink() or not original.is_file():
+                    continue
+                if original.suffix in ('.svg','.png') and original.stem in protected_icons:
                     continue
                 dest = destination / original.relative_to(source)
                 if not dest.parent.resolve().is_relative_to(home.resolve()):
@@ -189,19 +296,32 @@ def _provision_unlocked(home, payload=PAYLOAD, system_share=Path("/usr/share")):
         selected = cfg / "appearance-mode"
         if selected.exists() and selected.read_text().strip() == "blue-white":
             selected.write_text("black-white\n")
-        # Remove only the retired package-provided theme, never arbitrary files.
+        # Remove every old factory icon family, not only BlueWhite.  The user
+        # keeps one family per current palette; unrelated personal themes are
+        # never touched because only these factory-owned names are selected.
+        current_icons = {record["icons"] for record in modes.values()}
+        current_themes = {record["theme"] for record in modes.values()}
+        for root in (home / ".local/share/icons", home / ".themes"):
+            for old in root.glob("ShadowRealm-OS-*"):
+                allowed = current_icons if root.name == "icons" else current_themes
+                if old.is_dir() and not old.is_symlink() and old.name not in allowed:
+                    shutil.rmtree(old)
+        for old in (base / "icons").iterdir():
+            if old.is_dir() and not old.is_symlink() and old.name not in modes and old.name != "current":
+                shutil.rmtree(old)
         for retired in (home / ".themes/ShadowRealm-OS-BlueWhite",
-                        home / ".local/share/icons/ShadowRealm-OS-BlueWhite",
-                        base / "icons/blue-white"):
+                        home / ".local/share/icons/ShadowRealm-OS-BlueWhite"):
             if retired.is_dir() and not retired.is_symlink():
                 shutil.rmtree(retired)
         for retired in (home / "Pictures/Backgrounds").glob("ShadowRealm-OS-BlueWhite-*.png"):
             retired.unlink()
+        for cache in list((home / ".local/share/icons").glob("ShadowRealm-OS-*/icon-theme.cache")):
+            cache.unlink(missing_ok=True)
         current = base / "icons/current"
         if current.is_symlink() and os.readlink(current) == "blue-white":
             current.unlink()
             current.symlink_to("black-white")
-        write_default(asset_marker, "2\n")
+        record_assets()
     professional = Path("ShadowRealm-OS-Professional/gtk-3.0/gtk.css")
     local_theme = home / ".themes" / professional
     shipped_theme = system_share / "themes" / professional
@@ -220,6 +340,7 @@ def _provision_unlocked(home, payload=PAYLOAD, system_share=Path("/usr/share")):
             finally:
                 Path(temp.name).unlink(missing_ok=True)
     refresh_control_finish(home, system_share)
+    refresh_unified_finish(home, system_share)
     if marker.is_file():
         refresh_corridor_wallpapers(home, payload)
         return base
@@ -241,7 +362,30 @@ def _provision_unlocked(home, payload=PAYLOAD, system_share=Path("/usr/share")):
     if not os.path.lexists(current):
         current.symlink_to((cfg / "appearance-mode").read_text().strip(), target_is_directory=True)
     write_default(marker, "1\n")
+    record_assets()
     return base
+
+
+def profile_ready(home, action, payload=PAYLOAD, system_share=Path("/usr/share")):
+    """A current profile can launch while background icons are being rendered."""
+    state = home / ".local/state/shadowrealm-os"
+    base = home / ".local/share/shadow-link"
+    versions = [payload / "runtime-version",
+                system_share / "shadowrealm-os/branding/artwork-version"]
+    try:
+        values = [path.read_text().strip() for path in versions]
+        assets = "schema-10\n" + "\n".join(values) + "\n"
+        finish = "factory-finish-1\n" + "\n".join(values) + "\n"
+        if not (state / "desktop-defaults-v1").is_file():return False
+        if not (base / "appearance-modes.json").is_file():return False
+        if (state / "icon-catalog-v10").read_text() != assets:return False
+        if (state / "factory-finish-v1").read_text() != finish:return False
+        command = COMMANDS.get(action, ("",))[0]
+        if (payload / "runtime/bin" / command).is_file():
+            return (base / "bin" / command).is_file()
+        return True
+    except (OSError, UnicodeError):
+        return False
 
 
 def provision(home, payload=PAYLOAD, system_share=Path("/usr/share")):
@@ -250,6 +394,32 @@ def provision(home, payload=PAYLOAD, system_share=Path("/usr/share")):
     with (state / "provision.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         base = _provision_unlocked(home, payload, system_share)
+        # These are factory-owned surfaces, so keep them synchronized even when
+        # the profile marker already exists. Xfwm otherwise keeps using the
+        # old local xfwm4 frame after an artwork-only upgrade.
+        versions = [payload / "runtime-version",
+                    system_share / "shadowrealm-os/branding/artwork-version"]
+        finish_version = "factory-finish-1\n" + "\n".join(
+            path.read_text().strip() if path.is_file() else "legacy" for path in versions) + "\n"
+        finish_marker = state / "factory-finish-v1"
+        if not finish_marker.is_file() or finish_marker.read_text() != finish_version:
+            refresh_control_finish(home, system_share)
+            refresh_unified_finish(home, system_share)
+            refresh_xfwm4_frames(home, system_share)
+            refresh_factory_menu_icons(home, system_share)
+            with tempfile.NamedTemporaryFile(dir=state, delete=False) as stamp:
+                stamp.write(finish_version.encode())
+                temporary = Path(stamp.name)
+            try:
+                os.replace(temporary, finish_marker)
+            finally:
+                temporary.unlink(missing_ok=True)
+        repair_source = payload / "runtime/bin/shadow_shortcut_icons.py"
+        if repair_source.is_file():
+            repair_spec = importlib.util.spec_from_file_location("shadow_shortcut_icons", repair_source)
+            repair_module = importlib.util.module_from_spec(repair_spec)
+            repair_spec.loader.exec_module(repair_module)
+            repair_module.repair(home)
         helper = payload / "runtime/bin/shadow_palette.py"
         mode_file = home / ".config/shadowrealm-os/appearance-mode"
         manifest = base / "appearance-modes.json"
@@ -307,6 +477,26 @@ def launch_widgets(home, payload=PAYLOAD):
     os.execv(binary, [str(binary), "--widgets"])
 
 
+def ensure_icon_watcher(home):
+    script = Path('/usr/lib/shadowrealm-os/icon-studio/engine/rebuild.py')
+    if not script.is_file():
+        return
+    state = home / '.local/state/shadowrealm-os/icon-rebuild-v3'
+    state.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        with (state / 'watch.lock').open('a') as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return
+        descriptor = os.open(state / 'watch.log', os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        with os.fdopen(descriptor, 'ab') as log:
+            subprocess.Popen([sys.executable, str(script), '--watch'], stdin=subprocess.DEVNULL,
+                             stdout=log, stderr=log, start_new_session=True)
+    except OSError as error:
+        print(f'Icon watcher will retry at the next launch: {error}', file=sys.stderr)
+
+
 def main():
     if os.geteuid() == 0:
         raise SystemExit("Start ShadowRealm-OS Desktop as your regular account.")
@@ -333,7 +523,9 @@ def main():
             seed_wallpaper(Path.home(), PAYLOAD, early=True)
         except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
             print(f"Desktop wallpaper startup will retry after setup: {error}", file=sys.stderr)
-    base = provision(Path.home())
+    home = Path.home()
+    base = home / ".local/share/shadow-link" if action != "prepare" and profile_ready(home, action) else provision(home)
+    ensure_icon_watcher(Path.home())
     sys.path.insert(0,str(PAYLOAD / 'runtime/bin'))
     from shadow_icon_style import migrate_icon_families
     migrate_icon_families(base)
@@ -374,6 +566,10 @@ def main():
         return
     command, *args = COMMANDS[action]
     binary = base / "bin" / command
+    if not binary.is_file():
+        installed=shutil.which(command)
+        if not installed:raise SystemExit(f"The application '{command}' is not installed.")
+        binary=Path(installed)
     os.environ["PATH"] = str(base / "bin") + ":" + os.environ.get("PATH", "/usr/bin:/bin")
     if binary.suffix == ".py":
         os.execv(sys.executable, [sys.executable, str(binary), *args])

@@ -3,12 +3,39 @@ from pathlib import Path
 import json,subprocess
 import gi
 gi.require_version('Gtk','3.0')
-from gi.repository import GdkPixbuf, Gio, GLib, Gtk, Pango
+gi.require_version('Gdk','3.0')
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
 _provider=None
 _controls=None
 _monitor=None
+def fit_window(window):
+ if getattr(window,'_shadow_fit_source',None):return
+ previous=[None]
+ def fit():
+  if not window.get_realized():return True
+  native=window.get_window()
+  if native.get_state() & (Gdk.WindowState.MAXIMIZED|Gdk.WindowState.FULLSCREEN):return True
+  monitor=window.get_display().get_monitor_at_window(native)
+  if not monitor:return True
+  area=monitor.get_workarea();bounds=(area.x,area.y,area.width,area.height)
+  width,height=window.get_size();frame=native.get_frame_extents()
+  extra_width=max(0,frame.width-width);extra_height=max(0,frame.height-height)
+  fitted=(min(width,max(320,area.width-max(32,extra_width+16))),min(height,max(240,area.height-max(48,extra_height+16))))
+  changed=bounds!=previous[0];previous[0]=bounds
+  if fitted!=(width,height):window.resize(*fitted)
+  if changed or fitted!=(width,height):
+   x,y=window.get_position()
+   position=(max(area.x,min(x,area.x+max(0,area.width-fitted[0]-extra_width))),
+             max(area.y,min(y,area.y+max(0,area.height-fitted[1]-extra_height))))
+   if position!=(x,y):window.move(*position)
+  return True
+ source=GLib.timeout_add_seconds(1,fit)
+ window._shadow_fit_source=source
+ window.connect('destroy',lambda *_:GLib.source_remove(source))
+
 def attach(window):
  global _provider,_monitor,_controls
+ fit_window(window)
  visual=window.get_screen().get_rgba_visual()
  if visual:window.set_visual(visual)
  window.set_app_paintable(False);window.set_name('shadow-settings-window')

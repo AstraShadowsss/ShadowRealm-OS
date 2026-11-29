@@ -1,0 +1,50 @@
+{
+  "org.shadowrealm_os.Messenger.desktop": {
+    "icon": "shadowrealm-os-app-email",
+    "role": "email"
+  },
+  "org.shadowrealm_os.account.desktop": {
+    "icon": "shadowrealm-os-app-users",
+    "role": "users"
+  },
+  "org.shadowrealm_os.appearance.desktop": {
+    "icon": "shadowrealm-os-app-theme",
+    "role": "theme"
+  },
+  "org.shadowrealm_os.audio.desktop": {
+    "icon": "shadowrealm-os-app-audio",
+    "role": "audio"
+  },
+  "org.shadowrealm_os.control-center.desktop": {
+    "icon": "shadowrealm-os-app-control-center",
+    "role": "control-center"
+  },
+  "org.shadowrealm_os.local-search.desktop": {
+    "icon": "shadowrealm-os-app-search",
+    "role": "search"
+  },
+  "org.shadowrealm_os.network.desktop": {
+    "icon": "shadowrealm-os-app-network",
+    "role": "network"
+  },
+  "org.shadowrealm_os.software.desktop": {
+    "icon": "shadowrealm-os-app-updates",
+    "role": "updates"
+  },
+  "org.shadowrealm_os.terminal.desktop": {
+    "icon": "shadowrealm-os-app-terminal",
+    "role": "terminal"
+  },
+  "org.shadowrealm_os.welcome.desktop": {
+    "icon": "shadowrealm-os-app-help",
+    "role": "help"
+  },
+  "shadowrealm-icon-studio.desktop": {
+    "icon": "shadowrealm-os-app-image-viewer",
+    "role": "image-viewer"
+  },
+  "shadowrealm-os-experience.desktop": {
+    "icon": "shadowrealm-os-app-login",
+    "role": "login"
+  }
+}

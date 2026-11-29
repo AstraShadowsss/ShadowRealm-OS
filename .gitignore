@@ -1,4 +1,6 @@
 outputs/
+.tmp-transfer/
+.tmp-view/
 build/
 *.iso
 *.vdi
@@ -13,3 +15,7 @@ protected-vms.local.json
 Thumbs.db
 
 messenger/**/target/
+
+# Versioned release assets, verified by components/build-inputs.json.
+/components/frozen-appearance.tar.gz
+/components/shadowrealm-os-artwork-source.tar.gz

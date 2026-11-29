@@ -1,17 +1,21 @@
 #!/bin/sh
 # Build shadowrealm-os-messenger_<version>_amd64.deb.
 # Usage: bash messenger/build-deb.sh [outputs-directory]
-# Set MESSENGER_BINARY to package an existing binary, for example the
-# disposable --cfg test build used in VM checks.
+# Set MESSENGER_BINARY only to package an explicitly verified build.
 set -eu
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 repo=$(cd -- "$here/.." && pwd)
 outputs=${1:-$repo/outputs}
-version=$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' "$here/native/Cargo.toml" | head -n1)
+if [ -f "$here/PACKAGE_VERSION" ]; then
+    version=$(cat "$here/PACKAGE_VERSION")
+else
+    version=$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' "$here/native/Cargo.toml" | head -n1)
+fi
 test -n "$version"
 binary=${MESSENGER_BINARY:-$here/native/target/release/shadow-messenger}
-if [ ! -x "$binary" ]; then
+if [ -z "${MESSENGER_BINARY:-}" ]; then
     cargo build --release --locked --manifest-path "$here/native/Cargo.toml"
+    binary="${CARGO_TARGET_DIR:-$here/native/target}/release/shadow-messenger"
 fi
 mkdir -p "$outputs"
 root=$(mktemp -d)
@@ -27,6 +31,17 @@ install -Dm644 "$here/packaging/icons/hicolor/256x256/apps/shadow-messenger-app.
     "$root/usr/share/pixmaps/shadow-messenger-app.png"
 install -Dm644 "$here/README.md" "$root/usr/share/doc/shadowrealm-os-messenger/README.md"
 install -Dm644 "$repo/LICENSE" "$root/usr/share/doc/shadowrealm-os-messenger/copyright"
+notices=${MESSENGER_NOTICES:-$outputs/.messenger-notices}
+expected=$(sha256sum "$here/native/Cargo.lock" | cut -d' ' -f1)
+actual=$(cat "$notices/cargo-lock.sha256" 2>/dev/null || true)
+notice_toolchain=$(cat "$notices/toolchain/rustc-version.txt" 2>/dev/null || true)
+if [ "$actual" != "$expected" ] || [ "$notice_toolchain" != "$(rustc --version)" ]; then
+    python3 "$here/collect-notices.py" "$notices"
+fi
+test -s "$notices/dependencies.json"
+mkdir -p "$root/usr/share/doc/shadowrealm-os-messenger/third-party"
+cp -a "$notices/licenses" "$notices/toolchain" "$notices/dependencies.json" "$notices/README.md" \
+    "$notices/cargo-lock.sha256" "$root/usr/share/doc/shadowrealm-os-messenger/third-party/"
 mkdir -p "$root/DEBIAN"
 cat > "$root/DEBIAN/control" <<EOF
 Package: shadowrealm-os-messenger
@@ -70,4 +85,5 @@ fi
 exit 0
 EOF
 chmod 755 "$root/DEBIAN/postrm"
+PYTHONPATH="$repo/components${PYTHONPATH:+:$PYTHONPATH}" python3 -c 'from package_files import prepare_package; import sys; prepare_package(sys.argv[1])' "$root"
 dpkg-deb --root-owner-group --build "$root" "$outputs/shadowrealm-os-messenger_${version}_amd64.deb"

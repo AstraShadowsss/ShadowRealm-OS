@@ -37,53 +37,11 @@ with tempfile.TemporaryDirectory(prefix='shadowrealm-os-artwork-',dir=os.environ
     theme=member.name.removeprefix('ShadowRealm-OS-').removesuffix('-Circuit-Walker.png')
     (target/('ShadowRealm-OS-'+theme+'.png')).write_bytes(walkers.extractfile(member).read())
  from theme_variants import build_variants
- build_variants(root, a.source)
- # Professional icon plates ship light on the light wallpapers. Raster app
- # icons have no SVG master, so whiten their plate pixels directly.
- from restyle_professional_icons import whiten_theme_pngs
- for theme in sorted((root/'usr/share/icons').glob('ShadowRealm-OS-Professional*')):
-  print('Whitening',theme.name,whiten_theme_pngs(theme),'app icons')
- # nm-applet uses nm-device-wired, but the source theme shipped a monitor
- # glyph under that name. Render the panel Ethernet port in each palette's
- # wireless colour so it matches the rest of that theme's status indicators.
- from PIL import Image
- from collections import Counter
- ethernet = a.source/'ethernet-status.svg'
- if ethernet.is_file():
-  template = ethernet.read_text()
-  for theme in sorted((root/'usr/share/icons').glob('ShadowRealm-OS-*')):
-   wireless = theme/'48x48/status/nm-device-wireless.png'
-   if not wireless.is_file():
-    wireless = theme/'32x32/status/nm-device-wireless.png'
-   colour = '#00eafb'
-   if wireless.is_file():
-    image = Image.open(wireless).convert('RGBA')
-    common = Counter((r, g, b) for r, g, b, alpha in image.getdata() if alpha > 200)
-    if common:
-     colour = '#%02x%02x%02x' % common.most_common(1)[0][0]
-   svg = template.replace('#00eafb', colour).encode()
-   for size in (16, 24, 32, 48):
-    raster = subprocess.run(['rsvg-convert', '-w', str(size), '-h', str(size)],
-                            input=svg, capture_output=True, check=True).stdout
-    for category in ('apps', 'devices', 'status'):
-     target = theme/f'{size}x{size}/{category}/nm-device-wired.png'
-     if target.is_file():
-      target.write_bytes(raster)
- # Shadow Messenger uses the theme's mail glyph; replace the retired chat-bubble
- # aliases so every palette and menu shows the same envelope plate.
- mail=('orbital-dock-email','shadow-email','shadowrealm-os-release-orbital-dock-email','shadowrealm-os-app-email')
- for theme in (root/'usr/share/icons').glob('ShadowRealm-OS-*'):
-  for source in list(theme.rglob('*.png'))+list(theme.rglob('*.svg')):
-   if source.stem in mail:
-    source.with_name(source.stem.replace('email','messenger')+source.suffix).write_bytes(source.read_bytes())
- # Keep vendor application icons supplied by their own packages.
- vendors=('proton-*','protonvpn*','thunar','Thunar','org.xfce.Thunar','org.xfce.thunar','org.xfce.filemanager','xfce4-terminal','org.xfce.terminal','xfce4-taskmanager','org.xfce.taskmanager','librewolf','io.gitlab.librewolf-community','thunderbird','org.mozilla.Thunderbird','vlc','net.jami.Jami','jami','libreoffice-*','io.github.Hexchat','hexchat','org.keepassxc.KeePassXC','keepassxc','org.gnome.Snapshot','com.belmoussaoui.Authenticator','guvcview','org.xfce.mousepad','mousepad','org.xfce.ristretto','ristretto','org.xfce.notes','atril','shutter','timeshift','sirikali','gparted','seahorse','org.gnome.clocks','org.gnome.Clocks','xarchiver','galculator','torbrowser-launcher','tor-browser','onboard')
- for theme in (root/'usr/share/icons').glob('ShadowRealm-OS-*'):
-  for directory in theme.glob('*/apps'):
-   for pattern in vendors:
-    for icon in directory.glob(pattern+'.*'):
-     if icon.is_file() or icon.is_symlink():icon.unlink()
- for cache in (root/'usr/share/icons').glob('ShadowRealm-OS-*/icon-theme.cache'):cache.unlink()
+ modes = build_variants(root, a.source)
+ write(root,'usr/share/shadowrealm-os/branding/artwork-version',version+'\n')
+ # Keep the approved window/GTK assets, then render icons once from Studio.
+ from frozen_appearance import overlay as overlay_frozen_appearance
+ overlay_frozen_appearance(root,a.source)
  write(root,'etc/lightdm/lightdm-gtk-greeter.conf.d/92-shadowrealm-os-clock.conf','[greeter]\nclock-format=%a, %-I:%M %p\n')
  write(root,'usr/local/libexec/shadowrealm-os-brand-sync',(a.source/'shadowrealm-os-brand-sync.py').read_text(),0o755)
  write(root,'usr/lib/systemd/system/shadowrealm-os-brand-sync.service','''[Unit]
@@ -183,6 +141,20 @@ if [ "$1" = configure ]; then
  done
 fi
 ''',0o755)
+ # This must run after captured overlays and compatibility copies: they can
+ # contain a different raster generation than their vector master.
+ from icon_consistency import finalize as finalize_icons
+ finalize_icons(root,a.source,modes)
+ # Shadow Messenger owns its own application icon in every palette; the
+ # artwork package must not ship a second copy of that path.
+ for theme in (root/'usr/share/icons').glob('ShadowRealm-OS-*'):
+  for apps in theme.glob('*/apps'):
+   for icon in apps.glob('shadow-messenger-app.*'):
+    icon.unlink(missing_ok=True)
  from package_files import prepare_package
+ # The desktop package owns the runtime icon tree.  The artwork package
+ # contributes the shared icon themes, so shipping the runtime here too
+ # would make dpkg refuse a clean co-install.
+ shutil.rmtree(root/'usr/share/shadowrealm-os/desktop/runtime',ignore_errors=True)
  prepare_package(root)
  subprocess.run(['dpkg-deb','--root-owner-group','--build',str(root),str(a.output/f'shadowrealm-os-artwork_{version}_all.deb')],check=True)

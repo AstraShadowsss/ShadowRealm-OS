@@ -40,11 +40,11 @@ def seed_panel(root):
         panel = property_node(group, f"panel-{ident}", "empty")
         property_node(panel,"position","string",position)
         property_node(panel,"position-locked","bool","true")
-        property_node(panel,"length","double",100 if ident == 1 else 1)
-        property_node(panel,"length-adjust","bool","true")
+        property_node(panel,"length","double",100)
+        property_node(panel,"length-adjust","bool","false" if ident == 2 else "true")
         property_node(panel,"size","uint",size)
         property_node(panel,"background-style","int",1)
-        array(panel,"background-rgba","double",(0.031372549,0.02745098,0.062745098,0.5 if ident == 1 else 0))
+        array(panel,"background-rgba","double",(0.031372549,0.02745098,0.062745098,0.5 if ident == 1 else 0.88))
         array(panel,"plugin-ids","int",plugins)
     plugins = property_node(panels,"plugins","empty")
     for ident, (name, command, icon) in LAUNCHERS.items():
@@ -58,7 +58,7 @@ def seed_panel(root):
     for ident,kind in ((2,"tasklist"),(3,"separator"),(4,"pager"),(5,"separator"),(6,"systray"),(9,"separator"),(11,"separator"),(12,"separator"),(18,"applicationsmenu"),
                        (8,"clock"),(10,"actions"),(24,"pulseaudio"),(25,"separator")):
         prop = property_node(plugins,f"plugin-{ident}","string",kind)
-        if kind == "separator" and ident in (3,25):
+        if kind == "separator" and ident in (3,11,12,25):
             property_node(prop,"expand","bool","true")
             property_node(prop,"style","uint",0)
         if kind == "applicationsmenu":
@@ -73,8 +73,8 @@ def seed_panel(root):
             property_node(prop,"mode","uint",2)
             property_node(prop,"digital-time-format","string","%-I:%M %p")
             property_node(prop,"digital-date-format","string","%B %d, %Y")
-            property_node(prop,"digital-date-font","string","DejaVu Sans Bold Italic 8")
-            property_node(prop,"digital-time-font","string","Serif Bold 12")
+            property_node(prop,"digital-date-font","string","DejaVu Sans Bold Italic 11")
+            property_node(prop,"digital-time-font","string","DejaVu Sans Bold 20")
             property_node(prop,"digital-layout","uint",3)
         if kind == "pager":
             property_node(prop,"miniature-view","bool","false")
@@ -84,6 +84,12 @@ def seed_panel(root):
     path.parent.mkdir(parents=True,exist_ok=True)
     ET.indent(panels)
     ET.ElementTree(panels).write(path,encoding="utf-8",xml_declaration=True)
+    # Panel 2 is the full-width dock. Keep the two existing edge separators as
+    # structural spacers; they center the launchers without adding new panel
+    # items or showing up in the editable dock list.
+    dock = root/"etc/skel/.config/shadowrealm-os/dock-layout.json"
+    dock.parent.mkdir(parents=True,exist_ok=True)
+    dock.write_text('{\n  "shelf": true,\n  "spacers": [12, 11],\n  "compact": {\n    "length": 1.0,\n    "adjust": true,\n    "opacity": 0\n  }\n}\n')
 
     window_manager = ET.Element("channel", name="xfwm4", version="1.0")
     general = property_node(window_manager, "general", "empty")

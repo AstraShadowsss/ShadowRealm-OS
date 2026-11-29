@@ -26,12 +26,29 @@ def save(record):
 
 def raw_items():return [int(x) for x in (query(PANEL+'plugin-ids') or '').splitlines() if x.isdigit()]
 def shelf_enabled():return state().get('shelf',False)
+
+def spacer_ids():
+    """Return the two edge separators already framing panel 2.
+
+    Fresh profiles seed these as plugin 12 (left) and 11 (right). Old
+    profiles may lack the state file, so recognize the existing edge
+    separators there too instead of allocating unrelated plugin IDs.
+    """
+    record=state()
+    saved=record.get('spacers',[])
+    if len(saved)==2:
+        return saved
+    items=raw_items()
+    if len(items)>=2 and query(f'/plugins/plugin-{items[0]}')=='separator' and query(f'/plugins/plugin-{items[-1]}')=='separator':
+        return [items[0],items[-1]]
+    return []
+
 def user_items():
-    spacers=state().get('spacers',[])
+    spacers=spacer_ids()
     return [item for item in raw_items() if item not in spacers]
 
 def set_items(items):
-    record=state();spacers=record.get('spacers',[])
+    record=state();spacers=spacer_ids()
     put(PANEL+'plugin-ids','int',[spacers[0],*items,spacers[1]] if record.get('shelf') and len(spacers)==2 else items)
 
 def opacity(value):
@@ -53,20 +70,28 @@ def apply_shelf(enabled):
     if not items:raise RuntimeError('The dock has no items in this session.')
     if enabled:
         if not record.get('shelf'):
-            record={'shelf':True,'compact':{'length':float(query(PANEL+'length') or 1),'adjust':query(PANEL+'length-adjust')!='false','opacity':current_opacity()}}
-            # Allocate unused plugin IDs; never repurpose a user's separator.
-            ids=[]
-            for line in subprocess.check_output(['xfconf-query','-c','xfce4-panel','-l'],text=True,timeout=5).splitlines():
-                token=line.removeprefix('/plugins/plugin-').split('/')[0]
-                if token.isdigit():ids.append(int(token))
-            first=max(ids+[0])+1;record['spacers']=[first,first+1];save(record)
+            spacers=spacer_ids()
+            if len(spacers)!=2:
+                # A legacy profile may have lost its edge separators. Allocate
+                # only in that case; never repurpose an existing user item.
+                ids=[]
+                for line in subprocess.check_output(['xfconf-query','-c','xfce4-panel','-l'],text=True,timeout=5).splitlines():
+                    token=line.removeprefix('/plugins/plugin-').split('/')[0]
+                    if token.isdigit():ids.append(int(token))
+                first=max(ids+[0])+1;spacers=[first,first+1]
+            record={'shelf':True,'spacers':spacers,
+                    'compact':{'length':1.0,'adjust':True,'opacity':0}}
+            save(record)
         for ident in record['spacers']:
             put(f'/plugins/plugin-{ident}','string','separator')
             put(f'/plugins/plugin-{ident}/expand','bool',True)
             put(f'/plugins/plugin-{ident}/style','uint',0)
         put(PANEL+'length','double',100);put(PANEL+'length-adjust','bool',False)
         set_items(items)
-        if current_opacity()==0:opacity(88)
+        # Old profiles can have a transparent panel even though the dock opacity
+        # is non-zero. Re-apply the shelf background whenever the shelf is on so
+        # the bar spans the panel instead of leaving the launchers floating.
+        opacity(current_opacity() or 88)
     elif record.get('shelf'):
         previous=record.get('compact',{});record['shelf']=False;save(record)
         set_items(items)
