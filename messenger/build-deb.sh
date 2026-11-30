@@ -7,7 +7,7 @@ here=$(cd -- "$(dirname -- "$0")" && pwd)
 repo=$(cd -- "$here/.." && pwd)
 outputs=${1:-$repo/outputs}
 if [ -f "$here/PACKAGE_VERSION" ]; then
-    version=$(cat "$here/PACKAGE_VERSION")
+    version=$(tr -d '\r\n' < "$here/PACKAGE_VERSION")
 else
     version=$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' "$here/native/Cargo.toml" | head -n1)
 fi
@@ -49,8 +49,8 @@ Version: $version
 Section: net
 Priority: optional
 Architecture: amd64
-Maintainer: ShadowRealm-OS contributors <packages@shadowrealm-os.invalid>
-Depends: libc6, libdbus-1-3, libgtk-4-1, libglib2.0-0t64, libsqlite3-0, ca-certificates, gnome-keyring
+Maintainer: AstraShadows <153255120+AstraShadowsss@users.noreply.github.com>
+Depends: libc6, libdbus-1-3, libgtk-4-1, libglib2.0-0t64, libsqlite3-0, ca-certificates, gnome-keyring, pulseaudio-utils | pipewire-bin
 Description: Native Matrix messaging for ShadowRealm-OS
  Shadow Messenger is a GTK4 Matrix client with encrypted rooms, device
  verification, recovery, presence and desktop notifications.

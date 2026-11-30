@@ -1,6 +1,6 @@
 # Validation
 
-The public ISO remains r4. See [r5 validation](r5-installer-findings.md) for the replacement candidate's current checks and open installer gate.
+The public ISO remains r4. See [r5 validation](r5-installer-findings.md) for the replacement candidate's checks and installation results.
 
 ## November 29 package checks
 

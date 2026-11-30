@@ -100,7 +100,6 @@ fn notify(app:&gtk::Application,room_id:&str,title:&str,body:&str,mention:bool){
     let notification=gtk::gio::Notification::new(title);
     notification.set_body(Some(body));
     if mention{notification.set_priority(gtk::gio::NotificationPriority::High);}
-    notification.set_default_action_and_target_value("app.open-room",Some(&room_id.to_variant()));
     notification.add_button_with_target_value("Open","app.open-room",Some(&room_id.to_variant()));
     app.send_notification(Some(&format!("shadow-messenger:{room_id}")),&notification);
 }

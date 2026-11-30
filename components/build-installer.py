@@ -184,7 +184,7 @@ Item {
                 }
             }
             Text {
-                text: qsTr("Encrypted installation: keep the recovery key somewhere separate from this computer.")
+                text: qsTr("Encrypted installation: keep the disk passphrase somewhere separate from this computer.")
                 width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 14; color: "#ff8ce5"
             }
         }

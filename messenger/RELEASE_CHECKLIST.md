@@ -20,7 +20,7 @@ Shadow Messenger is included in the private r5 development image as a test-accou
 - [x] Presence, custom away messages and notification privacy preferences.
 - [x] Notifications, notification sounds, Activity feed and detached conversation windows.
 - [x] Two-account incoming notification and mention priority in the fixture; Do Not Disturb suppression was checked.
-- [ ] Notification click opens the conversation. A click was tried but did not open the main conversation. The notification now carries an explicit **Open** action button as well as the default action; the click still needs a fresh desktop test.
+- [x] The installed 0.1.3 notification has one labeled **Open** action, with no blank duplicate; clicking it opened the test conversation in Xfce.
 - [ ] Attachments, calls and notification behaviour while the application is closed.
 - [x] Twelve factory GTK4 palette styles parse; signed-out controls fit a 900 × 600 window.
 - [x] Auxiliary windows open above the active conversation: Preferences, Conversations, Devices & security and Custom Away Message were checked with X11 transient/stacking properties. Preferences returns to the main window when the conversation is hidden.
@@ -29,9 +29,11 @@ Shadow Messenger is included in the private r5 development image as a test-accou
 - [ ] Independent-client interoperability and live-account tests.
 - [x] Dependency lockfiles, Debian package builder, launcher and a theme-generated icon family; package contents and runtime dependencies inspected.
 - [x] Icon family covers menu, dock, desktop shortcut and window icon through the shared `shadow-messenger-app` name in all twelve palettes, with a hicolor fallback.
-- [ ] Install the rebuilt 0.1.2 package from a fresh r5 image and confirm the icon, keyring dependency and launcher in the installed desktop.
-- [ ] Third-party notices and license collection for binary distribution.
+- [x] Install 0.1.3 over the fresh r5 system's 0.1.2 package; check the themed client, notification action and all four sound buttons through the PipeWire output.
+- [x] Package notices and source locations for 505 pinned dependencies, together with Rust toolchain notices.
 - [ ] Actual screenshots and matching user documentation.
 - [ ] Fresh-profile and encrypted-install checks before installer inclusion.
 
 Passwords, access tokens, recovery keys and message content must not appear in logs. Failed sends must preserve drafts. A locked keyring must produce a clear prompt or error without silently falling back to unprotected storage.
+
+The 0.1.3 audio regressions passed: failed external playback tries the next player, and a missing/failed player reports failure for fallback. The four original bundled WAVs are reproducible and unclipped. The installed desktop recording contains one distinct audio event for each Preferences sound button.

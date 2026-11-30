@@ -1,5 +1,12 @@
 # Release notes
 
+## Messenger sound and notification controls (2026-11-30)
+
+- Add distinct original message, mention, sign-on and sign-off chimes, with a reproducible sound generator.
+- Fall back when an audio player fails, and use the bundled chime when a custom file cannot play. Declare a compatible sound player as a package dependency.
+- Show one labeled Open action in notification popups, removing the duplicate blank action.
+- Describe the encrypted disk passphrase correctly on the installer completion page.
+
 ## New-install desktop layout (2026-11-30)
 
 - Use the approved 76 px dock with 57 px icons at 1280x800, with matching display-scaling defaults.

@@ -10868,15 +10868,15 @@
     },
     {
       "package": "shadowrealm-os-installer-settings",
-      "version": "0.2.8",
+      "version": "0.2.9",
       "source": "shadowrealm-os-installer-settings",
-      "source_version": "0.2.8"
+      "source_version": "0.2.9"
     },
     {
       "package": "shadowrealm-os-messenger",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "source": "shadowrealm-os-messenger",
-      "source_version": "0.1.2"
+      "source_version": "0.1.3"
     },
     {
       "package": "shadowrealm-os-panel",

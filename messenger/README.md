@@ -1,6 +1,6 @@
 # Shadow Messenger
 
-A native GTK4 Matrix client for ShadowRealm-OS. Version 0.1.2 is being validated for r5 as a test-account preview; the public r4 ISO does not include Messenger. Broader provider, interoperability and hardware coverage remain under validation.
+A native GTK4 Matrix client for ShadowRealm-OS. Version 0.1.3 is being validated for r5 as a test-account preview; the public r4 ISO does not include Messenger. Broader provider, interoperability and hardware coverage remain under validation.
 
 ## Current implementation
 
@@ -20,7 +20,7 @@ The client window follows the selected desktop palette through GTK4 application 
 
 ## Stack
 
-Rust, GTK4/gtk4-rs, GTK CSS, Matrix Rust SDK, Tokio, SDK-supported SQLite storage and Secret Service. Timeline integration uses matrix-sdk-ui 0.19.1. Desktop notifications use GIO/D-Bus; notification tones are embedded WAV files played through GTK's media backend, with a best-effort fallback when no audio sink is available. A Debian package builder is included and has produced an installable package containing the binary, launcher, theme-generated icons, README, copyright and declared runtime dependencies. The package installs `shadow-messenger-app` into every ShadowRealm-OS palette, plus a hicolor fallback, so the application menu, dock, desktop shortcut and window title use the same icon. The package has been installed in the disposable Debian 13 VM and launched from the installed system launcher; a fresh r5 image remains the installer gate. The primary interface does not embed a browser.
+Rust, GTK4/gtk4-rs, GTK CSS, Matrix Rust SDK, Tokio, SDK-supported SQLite storage and Secret Service. Timeline integration uses matrix-sdk-ui 0.19.1. Desktop notifications use GIO/D-Bus; notification tones are original embedded WAV files. Playback tries the desktop PulseAudio-compatible player, then PipeWire, then GTK media support. A failed custom sound falls back to its bundled chime. Output follows the system audio device and mute setting. A Debian package builder is included and has produced an installable package containing the binary, launcher, theme-generated icons, README, copyright and declared runtime dependencies. The package installs `shadow-messenger-app` into every ShadowRealm-OS palette, plus a hicolor fallback, so the application menu, dock, desktop shortcut and window title use the same icon. The package has been installed in the disposable Debian 13 VM and launched from the installed system launcher; a fresh r5 image remains the installer gate. The primary interface does not embed a browser.
 
 One account worker owns the session. Network and keyring work run outside GTK, with two Tokio worker threads and bounded command queues. One SDK long-poll synchronization task runs per connected account. A failed sync requires an explicit reconnect through Restore saved account. Passwords, tokens, recovery material and message content must not be logged.
 
@@ -35,7 +35,9 @@ cargo test --locked --manifest-path native/Cargo.toml
 bash build-deb.sh ../outputs
 ```
 
-`build-deb.sh` performs a release build unless `MESSENGER_BINARY` points at an existing binary. It packages `/usr/bin/shadow-messenger`, the desktop launcher, the `shadow-messenger-app` icon family and the documentation. The package declares GTK4, SQLite, D-Bus, GLib, CA-certificate and `gnome-keyring` dependencies. A Secret Service provider is required at runtime.
+`build-deb.sh` performs a release build unless `MESSENGER_BINARY` points at an existing binary. It packages `/usr/bin/shadow-messenger`, the desktop launcher, the `shadow-messenger-app` icon family and the documentation. The package declares GTK4, SQLite, D-Bus, GLib, CA-certificate and `gnome-keyring` dependencies. A Secret Service provider is required at runtime. The package also requires a PulseAudio-compatible or PipeWire sound player.
+
+The four bundled sounds distinguish new messages, mentions, sign-on and sign-off. Preferences → Notifications provides a Test sound button and custom-file/reset controls for each event. Regenerate the original tones with `python3 generate-sounds.py`. Desktop notification popups have one labeled Open button.
 
 Regenerate the icon family after a palette change and inspect the contact sheet before packaging:
 
