@@ -38,9 +38,11 @@ Docker is optional and not installed by the image. The firewall permits Docker b
 
 ## Shadow Messenger
 
-Open **Shadow Messenger** from the application menu. It is a native GTK4 Matrix client included in the r5 development image and signed package feed. Enter an HTTPS homeserver and Matrix account, acknowledge the device-list notice, and sign in. If the provider allows registration, **Create a new account…** opens a separate form; captcha, email-verification and disabled-registration policies must be completed with the provider.
+Open **Shadow Messenger** from the application menu. It is a native GTK4 Matrix client included in the R5 beta image and signed package feed. Enter an HTTPS homeserver and Matrix account, acknowledge the device-list notice, and sign in. If the provider allows registration, **Create a new account…** opens a separate form; captcha, email-verification and disabled-registration policies must be completed with the provider.
 
 Encrypted rooms, device verification, account recovery, presence, notifications and per-palette styling are available. Saved sessions use the desktop keyring; signing out removes the saved session from the device. Test-account sign-in, encrypted send and receive, session restore, device verification and recovery controls have been exercised against the disposable local fixture. Cross-client interoperability, accessibility and physical-hardware checks remain in the release checklist. Shadow Messenger makes outbound connections only, so the default inbound firewall policy does not block it; the homeserver must be reachable and the keyring unlocked.
+
+In **View → Preferences → Notifications**, test or replace the separate message, mention, sign-on and sign-off sounds. **Reset** restores the bundled chime. Playback follows the system output and mute setting. Notification popups provide one **Open** button for the conversation.
 
 ## Accounts
 

@@ -1,22 +1,24 @@
 # ShadowRealm-OS
 
+> **R5 beta is available.** Unified Icon Studio artwork, steadier widget layouts, Shadow Messenger and a clearer installer finish. [Release notes](CHANGELOG.md).
+
 A Debian 13 desktop with its own look, built around Xfce and a set of small, integrated desktop tools.
 
 <p align="center"><img src="branding/banner-neon.png" alt="ShadowRealm-OS - SR logo and wordmark" width="880"></p>
 
 **2026.11 beta 1 | AMD64 | live desktop and installer**
 
-![ShadowRealm-OS desktop](screenshots/desktop.png?v=20261129)
+![ShadowRealm-OS desktop](screenshots/desktop.png?v=20261130-r5)
 
 ShadowRealm-OS keeps the familiar Linux desktop: applications, files, a terminal and a package manager. Its custom panel, dock, widgets and Control Center bring the everyday controls together. Twelve coordinated palettes, eight branded styles and four Professional accents, range from Neon and Hacker to White, Silver & Gold and a quieter Professional theme. Wallpapers can be changed separately.
 
 ## Download and install
 
-[Download the beta ISO](https://sourceforge.net/projects/shadowrealm-os/files/2026.11-beta1/ShadowRealm-OS-2026.11-beta1-r4-amd64.iso/download) | [Checksums](https://sourceforge.net/projects/shadowrealm-os/files/2026.11-beta1/SHA256SUMS/download) | [Licenses & source-download guide](https://sourceforge.net/projects/shadowrealm-os/files/2026.11-beta1/)
+[Download the R5 beta ISO](https://sourceforge.net/projects/shadowrealm-os/files/2026.11-beta1/ShadowRealm-OS-2026.11-beta1-r5-amd64.iso/download) | [Checksums](https://sourceforge.net/projects/shadowrealm-os/files/2026.11-beta1/SHA256SUMS/download) | [Licenses & source-download guide](https://sourceforge.net/projects/shadowrealm-os/files/2026.11-beta1/)
 
 Check the ISO against `SHA256SUMS` before writing it to a USB drive or attaching it to a virtual machine.
 
-The download above is the public r4 beta. A replacement r5 candidate is **not published** while its package, desktop and installer checks are completed.
+The release includes signed ISO checksums and matching source and license downloads. See the [validation notes](docs/r5-installer-findings.md) for installation coverage and hardware limits.
 
 The AMD64 ISO starts a live desktop so you can try it before installing. Open **Install ShadowRealm-OS** to install to a disk. The installer supports BIOS and UEFI systems and offers disk encryption. Back up your files first; choosing to erase a disk deletes its contents.
 
@@ -39,13 +41,13 @@ The AMD64 ISO starts a live desktop so you can try it before installing. Open **
 - Customizable login backgrounds, optional original session chimes and three screensaver animations with standard XFCE locking.
 - Nine offline games, including Shadow Pinball, Skull Invaders, Shadow Runner, Circuit Chase, Snake, Shadow Spider Solitaire, Neon Ascent, Neon Breaker and Marble Reactor. Scores and settings stay local.
 
-**Latest component updates:** desktop 0.2.35, artwork 0.2.27, experience tools 0.2.1 and Messenger 0.1.2. These signed updates are available through [Software & Updates or APT](https://shadowrealm-os.sourceforge.io/apt/). They coordinate icon rendering, repair network controls and Clock launching, improve smaller-screen windows and keep widget layouts stable. The public ISO remains r4 until the replacement image completes its installation checks.
+**Latest component updates:** desktop 0.2.37, artwork 0.2.28, experience tools 0.2.1 and Messenger 0.1.3. These signed updates are available through [Software & Updates or APT](https://shadowrealm-os.sourceforge.io/apt/), including for existing r4 installations. They coordinate icon rendering, keep saved widget layouts stable and restore Messenger's four sound previews and single Open notification action. Log out and back in after desktop updates to load the refreshed session components.
 
 ## Screenshots
 
 ### Desktop and setup
 
-![Installed r5 development desktop](screenshots/r5/installed-desktop.png)
+![Installed R5 desktop](screenshots/r5/installed-desktop.png?v=20261130-r5)
 
 The first-run summary covers installed software, session services, network access and recovery, and can be reopened from the application menu.
 
@@ -55,13 +57,13 @@ The first-run summary covers installed software, session services, network acces
 
 A familiar shell with live system information, adjustable text and desktop-matched colors.
 
-![Terminal on the current desktop](screenshots/terminal-current.png?v=20261129)
+![Terminal on the current desktop](screenshots/terminal-current.png?v=20261130-r5)
 
 ### Control Center
 
 Network, audio, Bluetooth, accounts, appearance and software tools in one place.
 
-![Searchable Control Center in Neon](screenshots/control-center-neon.png?v=20261123b)
+![Searchable Control Center in Neon](screenshots/control-center-neon.png?v=20261130-r5)
 
 
 
@@ -71,8 +73,8 @@ Eight independent widgets, shown together in Professional styling. They follow y
 
 | System overview | Network | Processes | Shadow Shield |
 | --- | --- | --- | --- |
-| ![System overview](screenshots/widgets/system.png) | ![Network](screenshots/widgets/network.png) | ![Processes](screenshots/widgets/processes.png) | ![Shadow Shield](screenshots/widgets/shield.png) |
-| CPU, memory, swap and system disk usage. | Active interface, address and live transfer rates in Mb/s. | Process names, PIDs, CPU and memory usage. | Firewall, AppArmor, Tor and VPN service status. |
+| ![System overview](screenshots/widgets/system.png?v=20261130-r5) | ![Network](screenshots/widgets/network.png?v=20261130-r5) | ![Processes](screenshots/widgets/processes.png?v=20261130-r5) | ![Shadow Shield](screenshots/widgets/shield.png?v=20261130-r5) |
+| CPU, memory, swap and system disk usage. | Active interface, address and live transfer rates in Mb/s. | Process names, PIDs, CPU and memory usage. | Firewall status and allowed ports, AppArmor, Tor and VPN service status. |
 
 | Clock | Calendar | Notes | Weather |
 | --- | --- | --- | --- |
@@ -90,7 +92,9 @@ Choose which panels appear, adjust their text, graph and bar colors, and set bac
 
 [Desktop widgets guide](docs/widgets.md)
 
-[![Network, Shadow Shield and Software & Updates](screenshots/system-tools.png?v=20261123b)](screenshots/system-tools.png)
+| Network | Shadow Shield | Software & Updates |
+| --- | --- | --- |
+| [![Network](screenshots/system-tools/network.png)](screenshots/system-tools/network.png) | [![Shadow Shield](screenshots/system-tools/shield.png)](screenshots/system-tools/shield.png) | [![Software & Updates](screenshots/system-tools/software-updates.png)](screenshots/system-tools/software-updates.png) |
 
 View full-size panels: [Network](screenshots/system-tools/network.png), [Shadow Shield](screenshots/system-tools/shield.png), [Software & Updates](screenshots/system-tools/software-updates.png).
 
@@ -110,7 +114,7 @@ Load your own artwork or the built-in Prism sample, then see the icon in all twe
 
 ### Shadow Messenger
 
-Shadow Messenger is the native GTK4 Matrix client included in the r5 development image and signed package feed. It supports encrypted rooms, device verification, account recovery, presence, notifications and every ShadowRealm-OS palette. This screenshot shows the packaged client signed in to the disposable local Matrix test fixture.
+Shadow Messenger is the native GTK4 Matrix client included in the R5 beta image and signed package feed. It supports encrypted rooms, device verification, account recovery, presence, notifications and every ShadowRealm-OS palette. The screenshot uses a local demonstration account.
 
 ![Shadow Messenger signed in with a test account](screenshots/messenger/signed-in.png)
 
@@ -134,9 +138,9 @@ Nine lightweight arcade and card games, with local scores and settings. No accou
 
 Professional pairs these three unbranded designs with Emerald, Ocean, Graphite or Plum accents.
 
-![Professional desktop with Satin Bloom and rounded widgets](screenshots/professional-desktop-final.png)
+![Professional desktop with Satin Bloom and rounded widgets](screenshots/professional-desktop-final.png?v=20261130-r5)
 
-![Professional Control Center](screenshots/control-center-professional-final.png)
+![Professional Control Center](screenshots/control-center-professional-final.png?v=20261130-r5)
 
 
 ## Shadow Games for Android

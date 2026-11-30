@@ -35,11 +35,11 @@ python3 games/build-debs.py outputs
 bash messenger/build-deb.sh outputs
 ```
 
-The games builder produces nine independently removable DEBs in `outputs/`. Keep earlier package revisions in a separate directory. The current r5 candidates target desktop 0.2.36, artwork 0.2.28, experience tools 0.2.1 and Messenger 0.1.2. Terminal is 0.2.6, security 0.2.2, panel 0.2.2, installer settings 0.2.7 and distro identity 2026.11-4. Candidate builds are not evidence of publication or installer validation. Use each component's version file as the build authority and increment its version before publishing an updated package. Do not replace a published package filename.
+The games builder produces nine independently removable DEBs in `outputs/`. Keep earlier package revisions in a separate directory. R5 targets desktop 0.2.37, artwork 0.2.28, experience tools 0.2.1 and Messenger 0.1.3. Terminal is 0.2.6, security 0.2.2, panel 0.2.2, installer settings 0.2.9 and distro identity 2026.11-4. Package builds alone do not establish installation coverage; consult the validation notes. Use each component's version file as the build authority and increment its version before publishing an updated package. Do not replace a published package filename.
 
 Shadow Messenger is the native GTK4 Matrix client shipped with the desktop. Its package depends on `gnome-keyring` and installs `shadow-messenger-app` icons for all twelve palettes. Regenerate those icons after a palette change with `python3 messenger/packaging/build-icons.py branding/palettes.json messenger/packaging/icons`, then inspect `contact-sheet.png` before rebuilding the DEB.
 
-The installer configuration package adds the maintained Calamares framework, a ShadowRealm-OS interface, offline GRUB files, optional LUKS encryption and LVM controls. Ten custom packages plus nine game packages are installed in the r5 development set.
+The installer configuration package adds the maintained Calamares framework, a ShadowRealm-OS interface, offline GRUB files, optional LUKS encryption and LVM controls. Ten custom packages plus nine game packages are installed in the R5 set.
 
 ## Build the AMD64 installer
 

@@ -1,5 +1,11 @@
 # Release notes
 
+## 2026.11 beta 1 - R5 (2026-11-30)
+
+- Publish the coordinated desktop 0.2.37, artwork 0.2.28, installer settings 0.2.9 and Messenger 0.1.3 package set.
+- Refresh desktop and widget screenshots, signed ISO checksums, matching source downloads and package notices.
+- Verify encrypted UEFI and ordinary BIOS installations, automatic media handoff, graphical login and the public Software & Updates upgrade path. See the validation guide for the tested image and final-image scope.
+
 ## Messenger sound and notification controls (2026-11-30)
 
 - Add distinct original message, mention, sign-on and sign-off chimes, with a reproducible sound generator.

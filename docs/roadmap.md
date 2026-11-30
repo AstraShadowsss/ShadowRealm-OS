@@ -4,22 +4,20 @@ ShadowRealm-OS is a Debian 13 and Xfce desktop with a recognizable visual identi
 
 ## Beta reliability
 
-- Investigate the community report of an empty Processes widget. Compare the exact published r4 live session and a fresh installed account across several refreshes, locales and restarts. Check on physical hardware when available.
-- Repeat the clean live and installed checks on additional VirtualBox configurations and physical hardware. The [validation notes](validation.md) cover the tested r4 unencrypted and encrypted UEFI installations.
+- Expand resource-widget checks across hardware, locales and longer sessions.
+- Repeat live and installed checks on additional VirtualBox configurations and physical hardware. The [validation notes](validation.md) document the R5 encrypted UEFI and unencrypted BIOS installation runs.
 - Make first login consistently show the intended desktop. Test the display, audio, Wi-Fi, Bluetooth and suspend behavior on representative hardware. Verify Secure Boot separately.
 
 ## Desktop and system controls
 
-The signed desktop updates include Local Search, searchable settings, independent widgets, Notes, opt-in Weather, dock editing and Shadow Messenger. Desktop 0.2.24 adds display-aware panel, tray, menu and widget scaling. Artwork 0.2.7 and Terminal 0.2.4 are the current r5 image packages.
+The signed desktop updates include Local Search, searchable settings, independent widgets, Notes, opt-in Weather, dock editing, Shadow Icon Studio and Shadow Messenger. R5 uses desktop 0.2.37, artwork 0.2.28, Terminal 0.2.6, installer settings 0.2.9 and Messenger 0.1.3. Display-aware scaling, Terminal tabs, themed window frames and a full-width dock shelf are implemented.
 - Show current state at the point of action. Explain whether Bluetooth is off or an adapter is missing and why an administrative action failed. Provide visible keyboard focus, readable toggle labels, and clear confirmation for changes that can interrupt connectivity.
 - Check the settings on smaller displays and with larger text. Carry the same focus and status conventions into the remaining system windows.
 - Keep the dock's drag-and-drop behavior consistent on smaller displays. Check Local Search performance and keep Weather lookups optional.
 
 ## Implementation order
 
-Local Search is available in desktop 0.2.13.
-
-An opt-in Weather widget is available in desktop 0.2.15.
+Local Search and opt-in Weather are available. The next optional profiles are:
 
 1. Privacy controls and an optional rootless container setup.
 2. Optional gaming support, including Steam, Proton, Vulkan and controllers.
@@ -28,8 +26,8 @@ Installer guidance, first-run transparency and hardware validation are tracked s
 
 ## Transparency and optional tools
 
-- Add short installer guidance before partitioning. Explain what each disk option changes, when encryption asks for a separate passphrase, and how to remove the installation media before the first boot.
-- Design a dismissible first-run screen that summarizes what is installed, which services are active, and what network access users should expect. Link to the full package list and explain update sources.
+- Keep the implemented pre-installer guidance and media-removal instructions aligned with installer behavior.
+- Keep the dismissible Welcome Summary current as software, services and update sources change.
 - Extend the existing Shadow Shield where useful. Test DNS and MAC privacy settings against real connection behavior and show the limits of each setting.
 - Offer optional gaming, development and container profiles with clear package sources, service changes and uninstall behavior. Evaluate Steam, Proton and Linux controller support independently of the built-in games. Evaluate rootless containers as an optional development setup.
 - Keep source, release checksums, signed package metadata, build instructions and supporting notices aligned. Test rebuilds from a clean environment before claiming reproducibility.
@@ -55,7 +53,7 @@ Disposable sessions and stronger isolation are longer-term research. They need t
 | Security research | Evaluate an optional isolated lab using a VM, with Kali as one possible guest | Check virtual networking and keep guest package repositories separate from the host |
 | Hardware | Record physical graphics, Wi-Fi, Bluetooth, audio, webcam, peripherals, suspend and storage coverage | Publish results with hardware models and exact firmware/driver conditions |
 | Secure Boot | Test an enrolled UEFI VM and selected physical hardware, including encrypted installation | Verify the boot chain and any driver-key enrollment requirements |
-| Release engineering | Keep the signed APT update workflow, matching source and licenses, and evaluate signed ISO checksums | Rebuild on clean infrastructure and test that clients reject altered updates |
+| Release engineering | Maintain signed APT metadata, signed ISO checksums, matching source and notices | Rebuild on clean infrastructure and test that clients reject altered updates |
 | Disposable sessions | Prototype explicit persistence and network boundaries | Test what survives shutdown and whether traffic follows the intended route |
 | Compartmentalization | Assess isolated workspaces backed by virtualization | Document the threat model and test the boundaries before making privacy claims |
 | Emergency data protection | Explore recovery and realistic storage guarantees before designing any destructive action | Review clear consent, backups and failure consequences before implementation |
@@ -63,8 +61,8 @@ Disposable sessions and stronger isolation are longer-term research. They need t
 
 ## Games
 
-The November 22 game updates add twelve Marble Reactor tracks, Circuit Chase direction controls and expanded Skull Invaders progression. Android 1.0.1 includes the updated touch controls, twelve Marble tracks and expanded Skull Invaders progression. Emulator input/rendering and rule tests passed. Android game work is closed as of November 26, 2026 (user-confirmed); longer desktop playthroughs remain open.
+The games include twelve Marble Reactor tracks, Circuit Chase direction controls and expanded Skull Invaders progression. Android 1.0.1 includes the updated touch controls and progression. Continue longer desktop playthroughs and broader device coverage without expanding the default game lineup.
 
 ## Next desktop refinements
 
-Native Terminal tabs and a new-tab control; modern rounded window decorations; readable neutral text with theme-colored selection and focus; a theme-following Control Center logo; and a clean bottom dock strip. Continue dock drag/drop, small-screen and monitor-change coverage alongside the design work.
+Refine window chrome, readable text, focus and selection states across applications while preserving the coordinated palette system. Continue dock drag/drop, small-screen and monitor-change coverage. Keep new applications consistent with the existing Terminal tabs, themed controls and bottom dock shelf.

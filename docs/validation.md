@@ -1,6 +1,6 @@
 # Validation
 
-The public ISO remains r4. See [r5 validation](r5-installer-findings.md) for the replacement candidate's checks and installation results.
+See [R5 validation](r5-installer-findings.md) for the final image, installation runs and follow-up rebuild scope.
 
 ## November 29 package checks
 
@@ -22,6 +22,6 @@ Widget activation was reproduced moving an existing card from 1077/67 at 191x106
 
 ## Release gate
 
-A newly assembled r5 ISO must pass the image inspection scripts and clean ordinary and encrypted installations before publication. Check account login, disk unlock, GRUB, desktop startup, restart/media removal and installed services. Earlier candidate observations do not certify a replacement image.
+R5 passed image inspection. Clean encrypted UEFI and ordinary BIOS installation runs checked login, disk unlock, desktop startup, Terminal, sudo, restart/media removal and installed services. The final narrow Messenger/completion-text rebuild passed separate package and image checks; the exact hashes and scope are recorded in the R5 validation notes.
 
 Secure Boot, real GPU, Wi-Fi, Bluetooth and other hardware claims require the relevant equipment. VirtualBox checks alone do not establish them.

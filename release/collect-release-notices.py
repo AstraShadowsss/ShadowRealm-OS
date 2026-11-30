@@ -36,7 +36,7 @@ for folder in [root/'usr/share/doc',root/'usr/share/common-licenses']:
  for file in folder.rglob('*'):
   if not file.is_file():continue
   name=file.name.lower();rel=str(file.relative_to(root))
-  if folder.name=='common-licenses' or name.startswith(('copyright','license','copying','notice','authors')) or name=='gnome-icon-copyright' or '/vendor-notices/' in rel:
+  if folder.name=='common-licenses' or name.startswith(('copyright','license','copying','notice','authors')) or name=='gnome-icon-copyright' or '/vendor-notices/' in rel or '/third-party/' in rel:
    paths[rel]=resolved(file)
 if missing:raise SystemExit('Missing license coverage: '+', '.join(missing))
 archive=a.output/'Package-license-notices.tar.gz'
