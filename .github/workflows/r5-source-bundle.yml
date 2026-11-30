@@ -1,0 +1,22 @@
+name: Assemble corresponding source
+on:
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: Numeric ID of the owner-created draft release
+        required: true
+permissions:
+  contents: write
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify and stage corresponding-source assets
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ inputs.release_id }}
+        run: python3 release/build-source-bundle.py --inventory release/source-inventories/r5-20261129.json --work "$RUNNER_TEMP/r5-sources" --release-id "$RELEASE_ID"

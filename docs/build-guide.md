@@ -108,3 +108,9 @@ python3 branding/install-branding-inputs.py components build/branding
 ```
 
 Review the generated palettes before rebuilding the artwork, desktop and Terminal packages. `palettes.json` must match the desktop appearance manifest. Preserve native third-party icons and upstream icon credits. The renderer shares one SR and wordmark geometry across palettes; source icon role PNGs are regenerated from their existing SVG masters with alpha.
+
+## Corresponding-source archive
+
+The manual **Assemble corresponding source** workflow builds the third-party source archive from the checked-in release inventory. Supply the numeric ID of a draft GitHub release. The job verifies every source input, creates parts below GitHub's per-file limit and uploads only to that draft. It uses the workflow's temporary repository token; release signing remains a local step.
+
+Before publishing, verify the job succeeded, review its package inventory and source-part manifest, sign `R5-source-SHA256SUMS` with the release key, and publish the source links alongside the matching installer. A source assembly job does not validate or publish an installer.
