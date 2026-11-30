@@ -24,9 +24,9 @@ GTK_CSS = HOME / ".config/gtk-3.0/gtk.css"
 # Reference sizes at 1280x800.  Every setting below is derived from these so
 # the same proportions are kept on larger and smaller displays.
 BASE_PANEL_1 = 46
-BASE_PANEL_2 = 75
+BASE_PANEL_2 = 76
 BASE_PANEL_1_ICON = 32
-BASE_PANEL_2_ICON = 48
+BASE_PANEL_2_ICON = 57
 BASE_SYSTRAY_ICON = 24
 BASE_FONT = 10
 BASE_CLOCK = 15

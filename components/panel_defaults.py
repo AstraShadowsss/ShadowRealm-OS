@@ -35,7 +35,7 @@ def seed_panel(root):
         ET.SubElement(group, "value", type="int", value=str(ident))
     for ident, size, position, plugins in (
         (1, 46, "p=6;x=0;y=0", (1,4,5,2,3,8,25,6,24,23,9,10)),
-        (2, 75, "p=10;x=0;y=0", (12,13,14,15,16,20,19,18,11)),
+        (2, 76, "p=10;x=0;y=0", (12,13,14,15,16,20,19,18,11)),
     ):
         panel = property_node(group, f"panel-{ident}", "empty")
         property_node(panel,"position","string",position)
@@ -43,6 +43,7 @@ def seed_panel(root):
         property_node(panel,"length","double",100)
         property_node(panel,"length-adjust","bool","false" if ident == 2 else "true")
         property_node(panel,"size","uint",size)
+        property_node(panel,"icon-size","uint",57 if ident == 2 else 32)
         property_node(panel,"background-style","int",1)
         array(panel,"background-rgba","double",(0.031372549,0.02745098,0.062745098,0.5 if ident == 1 else 0.88))
         array(panel,"plugin-ids","int",plugins)

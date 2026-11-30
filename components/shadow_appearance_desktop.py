@@ -43,12 +43,12 @@ def matching_wallpaper(mode,properties):
                 return candidate
     return Path(mode['wallpaper'])
 
-def set_wallpaper(path,properties=None):
+def set_wallpaper(path,properties=None,style=None):
     if not Path(path).is_file():
         raise FileNotFoundError(path)
     for prop in properties or wallpaper_properties():
         set_property('xfce4-desktop',prop,path)
-        style=prop.removesuffix('last-image')+'image-style'
-        if query('xfce4-desktop',style) is None:
-            set_property('xfce4-desktop',style,4,'int')
+        style_property=prop.removesuffix('last-image')+'image-style'
+        if style is not None or query('xfce4-desktop',style_property) is None:
+            set_property('xfce4-desktop',style_property,style if style is not None else 3,'int')
     subprocess.run(['xfdesktop','--reload'],capture_output=True,check=True)

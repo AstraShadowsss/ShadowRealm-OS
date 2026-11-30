@@ -140,13 +140,14 @@ static void reflow_widgets(void)
     /* Freeze existing automatic slots once; later visibility changes never
        recompute a common stack height or rewrite another widget's layout. */
     if(!layout_started){
-        int total=0,y=area.y+20;
-        for(int i=0;i<WIDGET_COUNT;i++)if(widget_enabled(i))total+=widget_heights[i]+12;
-        double legacy_size=CLAMP((area.height-85)/685.,.68,1.6)*CLAMP(widget_integer("ScalePercent",100),70,120)/100.;
+        int total=0,y=area.y+23;
+        for(int i=0;i<WIDGET_COUNT;i++)if(widget_enabled(i))total+=widget_heights[i]+20;
+        double legacy_size=MIN(geometry.width/1280.,geometry.height/800.)*220./270.*CLAMP(widget_integer("ScalePercent",100),70,120)/100.;
         if(total)legacy_size=MIN(legacy_size,MAX(1,area.height-30)/(double)total);
         for(int i=0;i<WIDGET_COUNT;i++)if(widget_enabled(i)){
             if(!widget_layout[i].positioned){int width=widget_layout[i].width>0?widget_layout[i].width:MAX(1,(int)(270*legacy_size));widget_store_geometry(i,area.x+area.width-width-margin,y,width,TRUE);save=TRUE;}
-            y+=(int)((widget_heights[i]+12)*legacy_size);widget_was_visible[i]=TRUE;
+            int actual_width=MAX(1,(int)round(widget_layout[i].width*size));
+            y+=MAX(1,actual_width*widget_heights[i]/270)+16;widget_was_visible[i]=TRUE;
         }
         layout_started=TRUE;
     }

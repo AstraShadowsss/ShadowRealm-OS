@@ -543,7 +543,7 @@ def seed_wallpaper(home, base, *, early=False):
         wallpaper = Path(modes[mode]["wallpaper"])
         if early:
             wallpaper = PAYLOAD / "wallpapers" / wallpaper.name
-        set_wallpaper(wallpaper, defaults)
+        set_wallpaper(wallpaper, defaults, style=3)
     if properties:
         write_default(marker, "1\n")
     return bool(properties)

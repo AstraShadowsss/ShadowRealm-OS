@@ -10856,9 +10856,9 @@
     },
     {
       "package": "shadowrealm-os-desktop",
-      "version": "0.2.36",
+      "version": "0.2.37",
       "source": "shadowrealm-os-desktop",
-      "source_version": "0.2.36"
+      "source_version": "0.2.37"
     },
     {
       "package": "shadowrealm-os-experience",

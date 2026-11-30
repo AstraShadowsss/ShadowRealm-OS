@@ -1,5 +1,11 @@
 # Release notes
 
+## New-install desktop layout (2026-11-30)
+
+- Use the approved 76 px dock with 57 px icons at 1280x800, with matching display-scaling defaults.
+- Fit the initial wallpaper to the whole display. Later theme changes preserve the user's chosen wallpaper fit.
+- Space fresh status widgets using their actual rendered width and a consistent 16 px gap. Preserve saved widget positions.
+
 ## Live-session storage and media handoff (2026-11-29)
 
 - Preserve shared storage for identical packaged icon aliases when creating or refreshing user profiles. Keep custom edits separate through atomic icon writes. Desktop 0.2.36 reduces live-session memory use and repairs unchanged duplicate aliases in partial profiles.
