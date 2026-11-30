@@ -5,6 +5,8 @@ typedef struct {
 
 static WidgetLayout widget_layout[WIDGET_COUNT];
 static int layout_screen_width, layout_screen_height, layout_scale_percent=100, layout_margin=12;
+static gboolean layout_tracks_workarea;
+static int layout_workarea_y;
 static gboolean layout_started, widget_was_visible[WIDGET_COUNT];
 static struct {
     int index, x, y, width, applied_x, applied_y, applied_width;
@@ -31,6 +33,8 @@ static void widget_layout_read(void)
     }
     layout_screen_width=g_key_file_get_integer(file,"Screen","Width",NULL);
     layout_screen_height=g_key_file_get_integer(file,"Screen","Height",NULL);
+    layout_tracks_workarea=g_key_file_has_key(file,"Screen","WorkareaY",NULL);
+    layout_workarea_y=g_key_file_get_integer(file,"Screen","WorkareaY",NULL);
     layout_scale_percent=g_key_file_has_key(file,"Screen","ScalePercent",NULL)?
         CLAMP(g_key_file_get_integer(file,"Screen","ScalePercent",NULL),70,120):CLAMP(widget_integer("ScalePercent",100),70,120);
     layout_margin=g_key_file_has_key(file,"Screen","RightMargin",NULL)?
@@ -51,6 +55,7 @@ static void widget_layout_save(void)
     g_key_file_set_integer(file,"Screen","Height",layout_screen_height);
     g_key_file_set_integer(file,"Screen","ScalePercent",layout_scale_percent);
     g_key_file_set_integer(file,"Screen","RightMargin",layout_margin);
+    if(layout_tracks_workarea)g_key_file_set_integer(file,"Screen","WorkareaY",layout_workarea_y);
     for(int i=0;i<WIDGET_COUNT;i++) {
         const char *key=widget_keys[i];const WidgetLayout *layout=&widget_layout[i];
         if(layout->positioned){g_key_file_set_integer(file,key,"X",layout->x);g_key_file_set_integer(file,key,"Y",layout->y);}
@@ -137,9 +142,18 @@ static void reflow_widgets(void)
     default_size=MIN(default_size,MAX(1,area.height-30)/704.);
     int margin=CLAMP(widget_integer("RightMargin",12),0,150);
     gboolean save=FALSE;
+    int workarea_y=(int)round(area.y/sy);
+    if(layout_tracks_workarea&&workarea_y!=layout_workarea_y){
+        int delta=workarea_y-layout_workarea_y;
+        for(int i=0;i<WIDGET_COUNT;i++)if(widget_layout[i].positioned&&widget_layout[i].automatic)widget_layout[i].y+=delta;
+        layout_workarea_y=workarea_y;save=TRUE;
+    }
     /* Freeze existing automatic slots once; later visibility changes never
        recompute a common stack height or rewrite another widget's layout. */
     if(!layout_started){
+        gboolean existing=FALSE;
+        for(int i=0;i<WIDGET_COUNT;i++)if(widget_layout[i].positioned)existing=TRUE;
+        if(!existing){layout_tracks_workarea=TRUE;layout_workarea_y=workarea_y;}
         int total=0,y=area.y+23;
         for(int i=0;i<WIDGET_COUNT;i++)if(widget_enabled(i))total+=widget_heights[i]+20;
         double legacy_size=MIN(geometry.width/1280.,geometry.height/800.)*220./270.*CLAMP(widget_integer("ScalePercent",100),70,120)/100.;
