@@ -39,13 +39,11 @@ The AMD64 ISO starts a live desktop so you can try it before installing. Open **
 - Customizable login backgrounds, optional original session chimes and three screensaver animations with standard XFCE locking.
 - Nine offline games, including Shadow Pinball, Skull Invaders, Shadow Runner, Circuit Chase, Snake, Shadow Spider Solitaire, Neon Ascent, Neon Breaker and Marble Reactor. Scores and settings stay local.
 
-**Current development targets:** desktop 0.2.35, artwork 0.2.27, experience tools 0.2.1 and Messenger 0.1.2. These updates coordinate icon rendering, exported launchers and custom-icon refreshes; repair network controls and Clock launching; and improve smaller-screen windows. The public ISO remains r4 until the replacement image completes its installation checks.
+**Latest component updates:** desktop 0.2.35, artwork 0.2.27, experience tools 0.2.1 and Messenger 0.1.2. These signed updates are available through [Software & Updates or APT](https://shadowrealm-os.sourceforge.io/apt/). They coordinate icon rendering, repair network controls and Clock launching, improve smaller-screen windows and keep widget layouts stable. The public ISO remains r4 until the replacement image completes its installation checks.
 
 ## Screenshots
 
-### r5 clean-install check
-
-The r5 development candidate reached the branded desktop after a clean UEFI install. The desktop, panel and four live widget panels loaded without failed system units. This is test-VM evidence, not a public image announcement.
+### Desktop and setup
 
 ![Installed r5 development desktop](screenshots/r5/installed-desktop.png)
 
@@ -147,7 +145,7 @@ Play nine offline games with touch controls on Android. [Download the APK](https
 
 ## Beta status
 
-This is an early public release. Installation and desktop checks are documented in [release validation](docs/validation.md). The r5 development candidate has completed a clean ordinary UEFI install; the installed GRUB artwork and installer slideshow still need the source fixes to be rebuilt and rechecked. Physical hardware coverage is limited; test your graphics, sound, wireless and suspend behavior from the live desktop. Secure Boot and dual-boot installations are not certified for this beta. Keep a backup and recovery media.
+This is an early public release. Installation and desktop checks are documented in [release validation](docs/validation.md). Physical hardware coverage is limited; test your graphics, sound, wireless and suspend behavior from the live desktop. Secure Boot and dual-boot installations are not certified for this beta. Keep a backup and recovery media.
 
 See the [project roadmap](docs/roadmap.md) for the Control Center redesign, desktop customization, and optional tools. If the Processes card stays empty, the [widget guide](docs/widgets.md#if-the-processes-card-stays-empty) explains what to include in a report.
 

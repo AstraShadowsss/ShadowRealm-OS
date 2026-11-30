@@ -14,7 +14,7 @@ The local application watcher passed a real twelve-palette rendering check for n
 
 The Clock launcher opened. NetworkManager returned the MAC mode through its canonical property names. Selecting DNSCrypt switched the active connection and system resolver exclusively to the local resolver, and a lookup succeeded. The original DNS preference was restored.
 
-Messenger's optimized build and four default native tests passed. Eight additional checks passed separately: twelve-palette CSS parsing, isolated keyring storage, login/restore/sign-out, registration/restore, encrypted invitations, encrypted message delivery, device-number verification and encrypted backup recovery. Two initial account checks ran before the disposable server was ready and passed on a targeted retry. These checks use disposable local accounts; broader provider and independent-client coverage remain separate.
+Messenger's optimized build and four default native tests passed. Eight additional checks passed separately: twelve-palette CSS parsing, isolated keyring storage, login/restore/sign-out, registration/restore, encrypted invitations, encrypted message delivery, device-number verification and encrypted backup recovery. These checks use disposable local accounts; broader provider and independent-client coverage remain separate.
 
 The firewall summary passed tests for TCP/UDP ports, ranges, anonymous and named sets, restricted rules, DHCP and the absence of service-port rules. The installed reference reported its existing restricted SSH allow rule from nftables; this check changed no firewall rules. Terminal 0.2.6 restored readable toolbar labels in White, Silver & Gold.
 
