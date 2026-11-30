@@ -15,17 +15,19 @@ operating system automatically.
 
 Encryption is optional and is set on the Partitions page. Turn on the large
 "Encrypt system" toggle, then enter a separate disk passphrase. Keep the
-recovery key somewhere other than this computer. Losing the key and passphrase
-means the encrypted installation cannot be recovered.
+disk passphrase somewhere other than this computer. You enter it before the
+login screen; your account password is chosen separately on the Users page.
+Losing the disk passphrase can make the encrypted data unrecoverable.
 
-When installation finishes, the installer shows "All done". Do not remove the
+When installation finishes, read "Before you restart", then click Next. Do not remove the
 USB drive or DVD while the installer window is still open.
 
   1. Click Next on the "Before you restart" page.
   2. On "All done", turn on Restart now and click Done. The restart begins only
      at that moment.
   3. A large removal screen appears while the computer restarts. Remove the USB
-     drive or DVD then.
+     drive or DVD only when that screen asks you to. Restart continues
+     automatically 20 seconds after the message appears; no key press is needed.
   4. If the installer starts again, the media was still attached. Power off,
      remove it, and start the computer from the installed disk.
 

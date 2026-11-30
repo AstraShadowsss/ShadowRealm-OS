@@ -38,23 +38,76 @@ COMMANDS = {
 }
 
 
-def copy_file_default(source, destination):
+def copy_asset_data(source, temporary, links=None):
+    """Preserve package hardlinks without linking writable profiles to /usr."""
+    details = source.stat()
+    key = (details.st_dev, details.st_ino)
+    prior = links.get(key) if links is not None else None
+    if prior:
+        anchor, identity = prior
+        try:
+            current = anchor.stat()
+            if not anchor.is_symlink() and (current.st_dev, current.st_ino) == identity:
+                Path(temporary).unlink(missing_ok=True)
+                os.link(anchor, temporary)
+                return key
+        except OSError:
+            pass
+    shutil.copy2(source, temporary)
+    return key
+
+
+def remember_asset_link(source_key, destination, links):
+    if links is not None:
+        details = destination.stat()
+        links[source_key] = (destination, (details.st_dev, details.st_ino))
+
+
+def share_existing_default(source, destination, links):
+    if links is None or destination.is_symlink() or not destination.is_file():
+        return
+    details = source.stat()
+    if details.st_nlink < 2 or details.st_size != destination.stat().st_size:
+        return
+    key = (details.st_dev, details.st_ino)
+    prior = links.get(key)
+    if prior:
+        try:
+            if os.path.samefile(prior[0], destination):return
+        except OSError:
+            pass
+    if source.read_bytes() != destination.read_bytes():
+        return
+    if prior:
+        fd, temporary = tempfile.mkstemp(prefix=".shadow-share-", dir=destination.parent)
+        os.close(fd)
+        try:
+            copy_asset_data(source, temporary, links)
+            os.replace(temporary, destination)
+        finally:
+            Path(temporary).unlink(missing_ok=True)
+    remember_asset_link(key, destination, links)
+
+
+def copy_file_default(source, destination, links=None):
     if os.path.lexists(destination):
+        share_existing_default(source, destination, links)
         return
     destination.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(prefix=".shadow-default-", dir=destination.parent)
     os.close(fd)
     try:
-        shutil.copy2(source, temporary)
+        key = copy_asset_data(source, temporary, links)
         try:
             os.link(temporary, destination)
+            remember_asset_link(key, destination, links)
         except FileExistsError:
             pass
     finally:
         Path(temporary).unlink(missing_ok=True)
 
 
-def copy_defaults(source, target):
+def copy_defaults(source, target, links=None):
     for path in sorted(source.rglob("*")):
         if source.name == "runtime" and path.relative_to(source).parts[0] == "bin":
             continue
@@ -64,7 +117,7 @@ def copy_defaults(source, target):
         if path.is_dir():
             dest.mkdir(parents=True, exist_ok=True)
         else:
-            copy_file_default(path, dest)
+            copy_file_default(path, dest, links)
 
 
 def write_default(path, text):
@@ -261,17 +314,33 @@ def link_managed_programs(home, payload):
             temporary.unlink(missing_ok=True)
 
 
+def reclaim_asset_aliases(home, payload, system_share, links):
+    modes = json.loads((payload / "appearance-modes.json").read_text())
+    trees = [(payload / "runtime/icons", home / ".local/share/shadow-link/icons")]
+    trees.extend((system_share / "icons" / mode["icons"], home / ".local/share/icons" / mode["icons"]) for mode in modes.values())
+    for source, target in trees:
+        if not target.is_dir():continue
+        for original in source.rglob("*"):
+            if original.is_symlink() or not original.is_file() or original.stat().st_nlink < 2:continue
+            destination = target / original.relative_to(source)
+            if destination.parent.resolve().is_relative_to(home.resolve()):
+                share_existing_default(original, destination, links)
+
+
 def _provision_unlocked(home, payload=PAYLOAD, system_share=Path("/usr/share")):
     base = home / ".local/share/shadow-link"
     cfg = home / ".config/shadowrealm-os"
     marker = home / ".local/state/shadowrealm-os/desktop-defaults-v1"
     link_managed_programs(home, payload)
+    asset_links = {}
     # Package-owned assets have a separate version from user settings. Refresh
     # only shipped filenames; never replace unrelated user wallpapers or icons.
     asset_marker = home / ".local/state/shadowrealm-os/icon-catalog-v10"
     artwork_version=system_share/'shadowrealm-os/branding/artwork-version'
     runtime_version=payload/'runtime-version'
     asset_version='schema-10\n'+(runtime_version.read_text().strip() if runtime_version.is_file() else 'legacy-runtime')+'\n'+(artwork_version.read_text().strip() if artwork_version.is_file() else 'legacy-artwork')+'\n'
+    if not asset_marker.is_file() or asset_marker.read_text() != asset_version:
+        reclaim_asset_aliases(home, payload, system_share, asset_links)
     def record_assets():
         asset_marker.parent.mkdir(parents=True,exist_ok=True)
         with tempfile.NamedTemporaryFile(dir=asset_marker.parent,delete=False) as temp:
@@ -293,8 +362,9 @@ def _provision_unlocked(home, payload=PAYLOAD, system_share=Path("/usr/share")):
                 fd, temporary = tempfile.mkstemp(prefix=".shadow-assets-", dir=dest.parent)
                 os.close(fd)
                 try:
-                    shutil.copy2(original, temporary)
+                    source_key = copy_asset_data(original, temporary, asset_links)
                     os.replace(temporary, dest)
+                    remember_asset_link(source_key, dest, asset_links)
                 finally:
                     Path(temporary).unlink(missing_ok=True)
         for source, destination in (
@@ -363,14 +433,14 @@ def _provision_unlocked(home, payload=PAYLOAD, system_share=Path("/usr/share")):
     if marker.is_file():
         refresh_corridor_wallpapers(home, payload)
         return base
-    copy_defaults(payload / "runtime", base)
-    copy_defaults(payload / "wallpapers", home / "Pictures/Backgrounds")
+    copy_defaults(payload / "runtime", base, asset_links)
+    copy_defaults(payload / "wallpapers", home / "Pictures/Backgrounds", asset_links)
     modes = json.loads((payload / "appearance-modes.json").read_text())
     for mode, record in modes.items():
         name = record["icons"]
-        copy_defaults(system_share / "icons" / name, home / ".local/share/icons" / name)
+        copy_defaults(system_share / "icons" / name, home / ".local/share/icons" / name, asset_links)
         name = record["theme"]
-        copy_defaults(system_share / "themes" / name, home / ".themes" / name)
+        copy_defaults(system_share / "themes" / name, home / ".themes" / name, asset_links)
         record["logo"] = str(base / "icons" / mode / Path(record["logo"]).name)
         record["wallpaper"] = str(home / "Pictures/Backgrounds" / Path(record["wallpaper"]).name)
         if not Path(record["logo"]).is_file() or not Path(record["wallpaper"]).is_file():

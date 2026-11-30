@@ -36,6 +36,8 @@ python3 "$(dirname "$0")/audit-root-privacy.py" "$rootfs" "${privacy_args[@]}"
 python3 "$(dirname "$0")/check-packaged-assets.py" "$rootfs"
 test -s "$root/live/filesystem.packages"
 test -x "$rootfs/usr/local/libexec/shadowrealm-os-live-media-console"
+test -x "$rootfs/usr/lib/systemd/system-shutdown/shadowrealm-os-live-media"
+grep -qx LIVE_MEDIUM_EJECT_VERBOSE=false "$rootfs/etc/live/tools/90-shadowrealm-os.conf"
 grep -Fq 'notice_sprite' "$rootfs/usr/share/plymouth/themes/shadowrealm-os/shadowrealm-os.script"
 grep -Fq 'boot=live' "$rootfs/usr/local/libexec/shadowrealm-os-live-media-console"
 for unit in plymouth-poweroff.service plymouth-reboot.service; do

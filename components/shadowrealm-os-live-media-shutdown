@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/local/libexec/shadowrealm-os-live-media-console --final "$1"

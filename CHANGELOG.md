@@ -1,5 +1,11 @@
 # Release notes
 
+## Live-session storage and media handoff (2026-11-29)
+
+- Preserve shared storage for identical packaged icon aliases when creating or refreshing user profiles. Keep custom edits separate through atomic icon writes. Desktop 0.2.36 reduces live-session memory use and repairs unchanged duplicate aliases in partial profiles.
+- Show the media-removal message after filesystems are unmounted, then continue automatically after 20 seconds. Artwork 0.2.28 retains Debian media ejection while disabling its additional Enter-key wait. Installed-system shutdown is unchanged.
+- Clarify the installer completion, restart, media-removal and disk-passphrase instructions in installer settings 0.2.7.
+
 ## Packaged startup and installer handoff (2026-11-29)
 
 - Package the longer panel startup window in panel 0.2.2, preserving the existing panel and dock configuration.

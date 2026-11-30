@@ -48,7 +48,14 @@ def game(f,id):return ('Game' in f.get('Categories','').split(';') or any(x in i
 def raster(svg,n):
     loader=GdkPixbuf.PixbufLoader.new_with_type('svg');loader.set_size(n,n);loader.write(svg);loader.close();return old.png(old.piximage(loader.get_pixbuf()))
 
-def write(path,data):path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(data)
+def write(path,data):
+    path.parent.mkdir(parents=True,exist_ok=True)
+    fd,temporary=tempfile.mkstemp(prefix='.sr-icon-',dir=path.parent)
+    try:
+        with os.fdopen(fd,'wb') as stream:stream.write(data)
+        os.chmod(temporary,0o644)
+        os.replace(temporary,path)
+    finally:Path(temporary).unlink(missing_ok=True)
 
 def put(root,name,data,rasters=None):
     if not valid(name):return

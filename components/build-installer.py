@@ -180,7 +180,7 @@ Item {
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
                     spacing: 4
                     Text { text: "3. Remove the media when the restart screen appears"; font.pixelSize: 17; font.bold: true; color: "#00dce9" }
-                    Text { text: qsTr("The computer will show a large removal screen. Remove the USB drive or DVD then. If the installer starts again, the media was still attached: power off, remove it, and start from the installed disk."); width: parent.width; wrapMode: Text.WordWrap; color: "#f2eff8" }
+                    Text { text: qsTr("Keep the media connected while drives are unmounted. When the large removal screen appears, remove the USB drive or DVD. Restart continues automatically after 20 seconds; no key press is needed. If the live installer starts again, power off, remove the media, and start from the installed disk."); width: parent.width; wrapMode: Text.WordWrap; color: "#f2eff8" }
                 }
             }
             Text {
@@ -418,7 +418,9 @@ Section: admin
 Priority: optional
 Architecture: all
 Maintainer: ShadowRealm-OS contributors <packages@shadowrealm-os.invalid>
-Depends: calamares, calamares-settings-debian, shadowrealm-os-artwork, pkexec, sudo, x11-xserver-utils, util-linux, grub2-common, grub-pc-bin, grub-efi-amd64-bin, cryptsetup-initramfs, keyutils, isolinux, syslinux-common
+Depends: calamares, calamares-settings-debian, shadowrealm-os-artwork (>= 0.2.28), pkexec, sudo, x11-xserver-utils, util-linux, grub2-common, grub-pc-bin, grub-efi-amd64-bin, cryptsetup-initramfs, keyutils, isolinux, syslinux-common
 Description: ShadowRealm-OS graphical live installer and offline boot configuration
 ''')
+    from package_files import prepare_package
+    prepare_package(root)
     subprocess.run(['dpkg-deb','--root-owner-group','--build',str(root),str(a.output/f'shadowrealm-os-installer-settings_{version}_all.deb')],check=True)

@@ -10850,15 +10850,15 @@
     },
     {
       "package": "shadowrealm-os-artwork",
-      "version": "0.2.27",
+      "version": "0.2.28",
       "source": "shadowrealm-os-artwork",
-      "source_version": "0.2.27"
+      "source_version": "0.2.28"
     },
     {
       "package": "shadowrealm-os-desktop",
-      "version": "0.2.35",
+      "version": "0.2.36",
       "source": "shadowrealm-os-desktop",
-      "source_version": "0.2.35"
+      "source_version": "0.2.36"
     },
     {
       "package": "shadowrealm-os-experience",
@@ -10868,9 +10868,9 @@
     },
     {
       "package": "shadowrealm-os-installer-settings",
-      "version": "0.2.6",
+      "version": "0.2.7",
       "source": "shadowrealm-os-installer-settings",
-      "source_version": "0.2.6"
+      "source_version": "0.2.7"
     },
     {
       "package": "shadowrealm-os-messenger",
