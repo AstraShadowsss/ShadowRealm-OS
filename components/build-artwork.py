@@ -109,11 +109,7 @@ Plymouth.SetUpdateStatusFunction(service_status);
 ''')
  # Late live-media shutdown needs a real console for the eject/read prompt.
  # Installed systems keep the themed shutdown; this helper exits there.
- write(root,'usr/local/libexec/shadowrealm-os-live-media-console','''#!/bin/sh
-if ! grep -qw 'boot=live' /proc/cmdline; then exit 0; fi
-/usr/bin/plymouth quit 2>/dev/null || true
-printf '\\nPreparing to leave the live installer.\\nRemove the installation media when it is ejected.\\nIf asked, press Enter once to continue.\\n' > /dev/console
-''',0o755)
+ write(root,'usr/local/libexec/shadowrealm-os-live-media-console',(a.source/'shadowrealm-os-live-media-console').read_text(),0o755)
  for unit in ('plymouth-poweroff.service','plymouth-reboot.service','plymouth-halt.service','plymouth-kexec.service'):
   write(root,'usr/lib/systemd/system/'+unit+'.d/50-shadowrealm-os-live-media.conf','[Service]\nExecStartPost=/usr/local/libexec/shadowrealm-os-live-media-console\n')
  write(root,'usr/share/doc/shadowrealm-os-artwork/copyright','Original ShadowRealm-OS artwork and theme code: MIT; see LICENSE.\nGNOME-derived icons are recolored/adapted from GNOME Project artwork.\nhttps://www.gnome.org\nTheir upstream license terms and credits are preserved in gnome-icon-copyright.\n')

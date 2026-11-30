@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Collect license files and audit coverage against an exact installed filesystem."""
 from pathlib import Path
-import argparse,hashlib,json,subprocess,tarfile
+import argparse,hashlib,json,subprocess,tarfile,zipfile
 p=argparse.ArgumentParser();p.add_argument('root',type=Path);p.add_argument('output',type=Path);a=p.parse_args();root=a.root.resolve();a.output.mkdir(parents=True,exist_ok=True)
 assert (root/'var/lib/dpkg/status').is_file() and root!=Path('/')
 
@@ -13,13 +13,24 @@ def resolved(p):
 
 raw=subprocess.check_output(['dpkg-query','--admindir='+str(root/'var/lib/dpkg'),'-W','-f=${binary:Package}\t${Version}\t${Architecture}\t${source:Package}\t${source:Version}\t${db:Status-Status}\n'],text=True)
 rows=[line.split('\t') for line in raw.splitlines() if line.endswith('\tinstalled')]
-supplements={'librewolf':'usr/share/doc/shadowrealm-os-desktop/vendor-notices/LibreWolf-159.0.1-licenses.html','libqt-jami':'usr/share/doc/shadowrealm-os-desktop/vendor-notices/Qt-and-QtWebEngine-license-notices.tar.gz'}
+supplements={}
+# Read the notices embedded in the exact shipped browser, not an older snapshot.
+embedded={}
+if any(row[0].split(':')[0]=='librewolf' for row in rows):
+ archive=root/'usr/share/librewolf/omni.ja'
+ with zipfile.ZipFile(archive) as browser:
+  notice='chrome/toolkit/content/global/license.html'
+  data=browser.read(notice)
+  if len(data)<10000:raise ValueError('Incomplete browser license notice')
+  local=a.output/'LibreWolf-licenses.html';local.write_bytes(data)
+  embedded['usr/share/doc/librewolf/embedded-licenses.html']=local
+ supplements['librewolf']='usr/share/doc/librewolf/embedded-licenses.html'
 paths={};coverage=[];missing=[]
 for name,version,arch,src,sv,state in rows:
  package=name.split(':')[0];rel='usr/share/doc/'+package+'/copyright';kind='Package copyright'
  if not (root/rel).is_file():rel=supplements.get(package,'');kind='Upstream vendor supplement'
- if not rel or not (root/rel).is_file():missing.append(name);continue
- source=resolved(root/rel);paths[rel]=source
+ if not rel or (rel not in embedded and not (root/rel).is_file()):missing.append(name);continue
+ source=embedded[rel] if rel in embedded else resolved(root/rel);paths[rel]=source
  coverage.append([name,version,kind,rel,hashlib.sha256(source.read_bytes()).hexdigest()])
 for folder in [root/'usr/share/doc',root/'usr/share/common-licenses']:
  for file in folder.rglob('*'):

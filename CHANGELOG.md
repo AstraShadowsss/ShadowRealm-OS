@@ -1,5 +1,12 @@
 # Release notes
 
+## Packaged startup and installer handoff (2026-11-29)
+
+- Package the longer panel startup window in panel 0.2.2, preserving the existing panel and dock configuration.
+- Package the clearer live-media removal screen and timed continuation in artwork 0.2.27. Installed systems retain normal themed shutdown.
+- Require those packaged helpers when assembling the ISO, rather than copying unversioned replacements into the image.
+- Collect browser notices from the shipped LibreWolf version and include exact kernel Built-Using and maintained keyring source inputs.
+
 ## Managed runtime upgrades (2026-11-29)
 
 - Migrate unchanged helper copies from earlier packaged desktops to shared package-managed programs. Preserve custom edited scripts and custom links; keep a backup when replacing a legacy split launcher.
@@ -71,10 +78,10 @@
 - Ship Shadow Icon Studio inside the desktop package: the studio, its render engine and glyphs, the launcher, the menu entry and the session hook now install from the same source tree as the desktop, so a fresh image no longer needs the private builder tree.
 - Fix the blank Bluetooth glyph on every palette. Panel launchers ask for `shadow-panel-bluetooth`, but the themes only shipped `shadowrealm-os-release-shadow-panel-bluetooth`, so the icon lookup failed. The theme repair now writes the short names beside the prefixed artwork at every installed size.
 - Control Center and the settings windows take their header mark from the active icon theme instead of the fixed Neon logo; unbranded Professional keeps its neutral symbol.
-- Shadow Widgets settings: Weather is now an ordinary row with the same enable checkbox as the other widgets, and its location/units dialog is labelled. Each widget's background control is now a Theme checkbox plus a 0–100 percentage with working −/+ buttons; the previous single spin button could not step below its minimum and made the percentage look broken.
-- Terminal: add native tabs with a + button in the tab strip, `Ctrl+Shift+T` to open a tab, `Ctrl+Shift+W` or the tab's × to close one, `Ctrl+Tab`/`Ctrl+Shift+Tab` to switch, and per-tab child-process cleanup. Each tab has its own shell, history and scroll position.
+- Shadow Widgets settings: Weather is now an ordinary row with the same enable checkbox as the other widgets, and its location/units dialog is labelled. Each widget's background control is now a Theme checkbox plus a 0â€“100 percentage with working âˆ’/+ buttons; the previous single spin button could not step below its minimum and made the percentage look broken.
+- Terminal: add native tabs with a + button in the tab strip, `Ctrl+Shift+T` to open a tab, `Ctrl+Shift+W` or the tab's Ã— to close one, `Ctrl+Tab`/`Ctrl+Shift+Tab` to switch, and per-tab child-process cleanup. Each tab has its own shell, history and scroll position.
 - Professional icon artwork uses light plates in the Icon Studio as well as the themes, so previews, applied icons and exports match the light Professional desktops. The base Professional accent remains `#326d59`; only the plate and per-family accents change.
-- Raise the desktop package to 0.2.20 so a rebuilt image supersedes the published `0.2.19+…+launch1` package instead of being ignored as older. Artwork stays at 0.2.6: the committed artwork source cannot yet reproduce the published package (see the artwork note below).
+- Raise the desktop package to 0.2.20 so a rebuilt image supersedes the published `0.2.19+â€¦+launch1` package instead of being ignored as older. Artwork stays at 0.2.6: the committed artwork source cannot yet reproduce the published package (see the artwork note below).
 - Artwork source gap: the committed `shadowrealm-os-artwork-source.tar.gz` has 18,202 entries and no 128x128 or 256x256 icon sizes, while the published package has 62,909 files including both sizes and the circuit-corridor backgrounds. A rebuild from the repository therefore produces a reduced package, so the published artwork package must be reused until the missing icon source is recovered or generated.
 - Encode the artwork that is embedded in generated wallpapers before rendering it. Full-size wallpapers were embedded twice at their original size, which produced ten-megabyte SVGs that current librsvg releases refuse to parse; oversized artwork now falls back to JPEG at quality 95. Rendered wallpapers were inspected and show no visible change.
 - Replace the legacy split `shadow-link` wrapper that could keep a stale menu binary after an upgrade; unrelated custom files are preserved.
@@ -94,7 +101,7 @@
 
 ## Shadow Icon Studio (2026-11-25)
 
-- Add Shadow Icon Studio under Appearance → Icons & Dock.
+- Add Shadow Icon Studio under Appearance â†’ Icons & Dock.
 - Import PNG, JPEG, SVG or WebP artwork, or load the artwork already installed for an application.
 - Preview all twelve palettes, then apply the result to the menu, desktop and dock.
 - Export SVG and the eight standard PNG sizes, batch export up to 100 source files, and export or import custom logo packs.
@@ -150,7 +157,7 @@
 The November 22 Linux update is separate from the Android 1.0.1 release above.
 ## Desktop 0.2.17 (2026-11-22)
 
-- Add Appearance → Icons & Dock to select an icon family independently of desktop colors and wallpapers, with a Follow desktop theme default.
+- Add Appearance â†’ Icons & Dock to select an icon family independently of desktop colors and wallpapers, with a Follow desktop theme default.
 - Keep Signature dock shapes and dark surfaces consistent across palettes; Professional accents share their own coordinated family.
 - Correct the Bluetooth symbol and panel glyph scaling across all twelve palettes.
 - Label Weather location and temperature-unit settings together. Fahrenheit and Celsius selections persist independently of the forecast cache.
@@ -224,7 +231,7 @@ See the [desktop package investigation](docs/desktop-upgrade-investigation.md).
 
 Open Software & Updates and refresh to find this update in the signed APT repository.
 
-## 2026.11 beta 1 r4 — live-media handoff (2026-11-09)
+## 2026.11 beta 1 r4 â€” live-media handoff (2026-11-09)
 
 - Give live-media removal notices a separate persistent display and expose the console during the late live-session shutdown handoff.
 - Rebuild early boot artwork with the underlying initramfs tool when Debian's live wrapper is present.
@@ -232,7 +239,7 @@ Open Software & Updates and refresh to find this update in the signed APT reposi
 
 ## 2026.11 beta 1
 
-### Installer correction (r3 — 2026-11-09)
+### Installer correction (r3 â€” 2026-11-09)
 
 - Corrected filesystem-root permissions in the ISO build. The r2 root was mode 0700, which prevented D-Bus and other unprivileged services from starting after installation and caused both graphical and console login sessions to fail.
 - Added explicit root ownership/mode checks to ISO generation and validation, plus an installer finalization safeguard.

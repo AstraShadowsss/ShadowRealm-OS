@@ -22,33 +22,7 @@ cat > "$root/usr/bin/shadowrealm-os-panel" <<'EOF'
 export XDG_DATA_DIRS="/opt/shadowrealm-os-xfce-panel/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 exec /opt/shadowrealm-os-xfce-panel/bin/xfce4-panel "$@"
 EOF
-cat > "$root/usr/bin/shadowrealm-os-panel-session" <<'EOF'
-#!/bin/sh
-# Replace the session's ordinary panel, with a tested fallback if startup fails.
-export XDG_DATA_DIRS="/opt/shadowrealm-os-xfce-panel/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
-if pgrep -u "$(id -u)" -f '^/opt/shadowrealm-os-xfce-panel/bin/xfce4-panel( |$)' >/dev/null; then exit 0; fi
-for attempt in 1 2 3 4 5; do
- if gdbus introspect --session --dest org.xfce.Panel --object-path /org/xfce/Panel >/dev/null 2>&1; then break; fi
- sleep 1
-done
-timeout 8 /usr/bin/xfce4-panel --quit || true
-sleep 1
-/opt/shadowrealm-os-xfce-panel/bin/xfce4-panel &
-pid=$!
-# The patched panel registers its D-Bus name only after the first paint. Give it
-# time to finish starting instead of killing a healthy panel mid-start and
-# falling back to a stock panel that cannot load the packaged plugins.
-for attempt in 1 2 3 4 5 6 7 8 9 10; do
- if ! kill -0 "$pid" 2>/dev/null; then break; fi
- if gdbus introspect --session --dest org.xfce.Panel --object-path /org/xfce/Panel 2>/dev/null | grep -q AddLauncherToPanel; then
-  wait "$pid"; exit 0
- fi
- sleep 1
-done
-if kill -0 "$pid" 2>/dev/null; then wait "$pid"; exit 0; fi
-unset XDG_DATA_DIRS
-exec /usr/bin/xfce4-panel
-EOF
+install -m755 "$src/shadowrealm-os-panel-session" "$root/usr/bin/shadowrealm-os-panel-session"
 chmod 755 "$root/usr/bin/"*
 cat > "$root/etc/xdg/autostart/shadowrealm-os-panel.desktop" <<'EOF'
 [Desktop Entry]
@@ -77,4 +51,5 @@ Depends: xfce4-panel, $libs
 Description: ShadowRealm-OS centered clock and editable dock integration
 EOF
 find "$root" -type f -executable -exec sh -c 'file -b "$1" | grep -q ELF && strip --strip-unneeded "$1" || true' sh {} \;
+python3 -c 'import sys;sys.path.insert(0,sys.argv[1]);from package_files import prepare_package;prepare_package(sys.argv[2])' "$src" "$root"
 dpkg-deb --root-owner-group --build "$root" "$out/shadowrealm-os-panel_${version}_${arch}.deb"

@@ -69,3 +69,9 @@ These checks cover the repository mechanism. Every future application update sti
 ## Browse packages
 
 The [Updates & Packages page](https://shadowrealm-os.sourceforge.io/apt/) lists the current custom DEBs. It is in SourceForge project web space, separate from the ISO download listing. APT reads the signed metadata there; `apt update` refreshes the lists and `apt upgrade` installs available updates.
+
+## Packages and source tags
+
+Installable `.deb` updates are served by the [signed SourceForge APT repository](https://shadowrealm-os.sourceforge.io/apt/). Software & Updates and `apt upgrade` use that feed. Its package catalog also links to individual files for manual download.
+
+GitHub tags such as `desktop-0.2.35` identify the corresponding source revision. Component release pages contain notes, signed checksums and, where needed, pinned rebuild inputs. They do not represent additional installer releases. Installer revisions such as r4 and r5 have their own ISO downloads on SourceForge.

@@ -1,0 +1,26 @@
+{
+  "sources": [
+    {
+      "source": "gnome-keyring",
+      "version": "48.0-1+shadowrealm1",
+      "upstream_patch": "https://salsa.debian.org/gnome-team/gnome-keyring/-/commit/911cc3fca1726cc4f9d44f19b8af0f660c9ccdb5",
+      "files": [
+        {
+          "path": "Maintained/gnome-keyring/gnome-keyring_48.0-1+shadowrealm1.debian.tar.xz",
+          "size": 10300,
+          "sha256": "ae0dd9f54546856632ae76d34c07f3288c78d411cbc71ec81dd01c8e566d6a0c"
+        },
+        {
+          "path": "Maintained/gnome-keyring/gnome-keyring_48.0-1+shadowrealm1.dsc",
+          "size": 1814,
+          "sha256": "753c2bccdd0e94615ab9a9c07963396d98a32c9685befec684e33008b3549ff8"
+        },
+        {
+          "path": "Maintained/gnome-keyring/gnome-keyring_48.0.orig.tar.xz",
+          "size": 767428,
+          "sha256": "f20518c920e9ea3f9c9b8b44be8c50d8d7feecd0dd5624960f77bd2ca4fbeb9d"
+        }
+      ]
+    }
+  ]
+}

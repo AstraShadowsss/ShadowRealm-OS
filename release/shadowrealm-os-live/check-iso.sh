@@ -21,7 +21,11 @@ fs="$root/live/filesystem.squashfs"
 test -s "$fs"
 # unsquashfs supports zstd-compressed release roots on kernels whose
 # squashfs module predates zstd support.
-unsquashfs -q -d "$rootfs" "$fs"
+if command -v squashfuse >/dev/null && test -c /dev/fuse; then
+    squashfuse -o ro "$fs" "$rootfs"
+else
+    unsquashfs -q -d "$rootfs" "$fs"
+fi
 # A root-only staging directory makes installed services and logins fail.
 test "$(stat -c '%a:%u:%g' "$rootfs")" = 755:0:0
 privacy_args=()

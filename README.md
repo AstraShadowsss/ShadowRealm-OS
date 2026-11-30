@@ -39,7 +39,7 @@ The AMD64 ISO starts a live desktop so you can try it before installing. Open **
 - Customizable login backgrounds, optional original session chimes and three screensaver animations with standard XFCE locking.
 - Nine offline games, including Shadow Pinball, Skull Invaders, Shadow Runner, Circuit Chase, Snake, Shadow Spider Solitaire, Neon Ascent, Neon Breaker and Marble Reactor. Scores and settings stay local.
 
-**Current development targets:** desktop 0.2.35, artwork 0.2.26, experience tools 0.2.1 and Messenger 0.1.2. These updates coordinate icon rendering, exported launchers and custom-icon refreshes; repair network controls and Clock launching; and improve smaller-screen windows. The public ISO remains r4 until the replacement image completes its installation checks.
+**Current development targets:** desktop 0.2.35, artwork 0.2.27, experience tools 0.2.1 and Messenger 0.1.2. These updates coordinate icon rendering, exported launchers and custom-icon refreshes; repair network controls and Clock launching; and improve smaller-screen windows. The public ISO remains r4 until the replacement image completes its installation checks.
 
 ## Screenshots
 
