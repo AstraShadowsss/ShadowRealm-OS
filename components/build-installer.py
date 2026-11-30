@@ -98,7 +98,7 @@ lvm:
 componentName: shadowrealm-os
 welcomeStyleCalamares: true
 welcomeExpandingLogo: true
-windowExpanding: normal
+windowExpanding: fullscreen
 windowSize: 900px,640px
 windowPlacement: center
 strings:

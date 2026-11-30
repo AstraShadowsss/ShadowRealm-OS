@@ -6,6 +6,7 @@
 - Fit the initial wallpaper to the whole display. Later theme changes preserve the user's chosen wallpaper fit.
 - Space fresh status widgets using their actual rendered width and a consistent 16 px gap. Preserve saved widget positions.
 - Keep automatic widgets aligned when the top panel reserves its desktop space during startup. Leave manually positioned and older saved layouts unchanged.
+- Use the full available desktop for the installer, keeping Summary and navigation controls above the dock on compact displays.
 
 ## Live-session storage and media handoff (2026-11-29)
 
