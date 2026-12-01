@@ -8,7 +8,9 @@ Accounts use a Matrix homeserver. Use your existing Matrix account or create an 
 
 Preferences and encrypted account databases are stored under `%LOCALAPPDATA%\Shadow Messenger`. Saved session credentials use Windows Credential Manager; there is no plaintext fallback. Deleting the program folder does not sign out or erase your profile. Sign out in Messenger before removing a saved account. Keep your Matrix recovery key separately.
 
-Built-in chimes use Windows audio. Custom sounds in this preview use WAV files. Notification display was confirmed by the user after the initial host checks. Clicking an alert to open its conversation is still unfinished. Native clickable Windows notifications and encrypted-session restore still need implementation or acceptance testing before a public release. This preview is not a replacement for the tested Linux package.
+Built-in chimes use Windows audio. Custom sounds use WAV files. Windows notifications are delivered while Messenger is running; selecting one opens the relevant conversation. Launching the program again brings the existing window forward. Closing Messenger exits the app, so it does not receive messages or notifications until reopened.
+
+The Windows build is a development preview. Keep recovery keys somewhere safe and retain another trusted Matrix client until account, encryption and recovery compatibility have been checked with your homeserver. The Windows preview does not change the Linux package or installer.
 
 ## Build
 

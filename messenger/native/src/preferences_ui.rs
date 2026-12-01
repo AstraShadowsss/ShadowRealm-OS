@@ -176,7 +176,11 @@ impl Preferences {
         let test_row=gtk::Box::new(gtk::Orientation::Horizontal,8);
         let test_notification=gtk::Button::with_label("Send test notification");let action=actions.test_notification.clone();test_notification.connect_clicked(move|_|action());
         test_row.append(&test_notification);notifications_content.append(&test_row);
-        let sound_note=gtk::Label::new(Some("Each event uses its own original chime. Choose a WAV, OGG, MP3 or FLAC file to replace it; Reset returns to the bundled sound. Volume follows the system output and mute."));
+        #[cfg(not(windows))]
+        let formats="WAV, OGG, MP3 or FLAC";
+        #[cfg(windows)]
+        let formats="WAV";
+        let sound_note=gtk::Label::new(Some(&format!("Each event uses its own original chime. Choose a {formats} file to replace it; Reset returns to the bundled sound. Volume follows the system output and mute.")));
         sound_note.set_wrap(true);sound_note.set_xalign(0.0);sound_note.add_css_class("messenger-muted");notifications_content.append(&sound_note);
         for (event,title,note) in [
             ("message","New message","Played for a message in another conversation."),

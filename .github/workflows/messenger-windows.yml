@@ -48,6 +48,7 @@ jobs:
         run: |
           cargo build --release --locked --manifest-path messenger/native/Cargo.toml
           cargo test --release --locked --manifest-path messenger/native/Cargo.toml
+          python messenger/windows/tests/export-test-binary.py
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         if: steps.native-cache.outputs.cache-hit != 'true'
         with:
@@ -71,5 +72,6 @@ jobs:
           path: |
             messenger/native/target/release/shadow-messenger.exe
             outputs/Shadow-Messenger-Windows/
+            outputs/Messenger-Windows-tests/
           compression-level: 1
           if-no-files-found: error

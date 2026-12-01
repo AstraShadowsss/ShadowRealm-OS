@@ -20,6 +20,7 @@ pub struct ChatWindow {
     older:gtk::Button,
     composer:gtk::TextView,
     send:gtk::Button,
+    attach:gtk::Button,
     plain:gtk::CheckButton,
     security:gtk::Label,
     status:gtk::Label,
@@ -130,7 +131,8 @@ impl ChatWindow {
         let composer_scroll=gtk::ScrolledWindow::builder().child(&composer).min_content_height(44).max_content_height(110).vexpand(false).build();
         composer_scroll.set_hexpand(true);composer_scroll.add_css_class("messenger-composer-frame");
         let send=gtk::Button::with_label("Send");send.add_css_class("suggested-action");send.set_sensitive(false);send.set_valign(gtk::Align::End);
-        composer_row.append(&composer_scroll);composer_row.append(&send);root.append(&composer_row);
+        let attach=gtk::Button::with_label("Attach");attach.set_tooltip_text(Some("Send a file, up to 25 MiB. Encrypted in encrypted conversations."));attach.set_sensitive(false);attach.set_valign(gtk::Align::End);
+        composer_row.append(&attach);composer_row.append(&composer_scroll);composer_row.append(&send);root.append(&composer_row);
         let status=gtk::Label::new(None);status.add_css_class("messenger-status-line");status.set_xalign(0.0);status.set_wrap(true);
         status.set_margin_start(16);status.set_margin_end(16);status.set_margin_bottom(8);root.append(&status);
         window.set_child(Some(&root));
@@ -138,6 +140,25 @@ impl ChatWindow {
         let room=Rc::new(RefCell::new(None::<RoomRef>));let drafts=Rc::new(RefCell::new(HashMap::new()));
         let encrypted=Rc::new(Cell::new(None::<bool>));let peer_status=Rc::new(RefCell::new(String::new()));
         let typing_generation=Rc::new(Cell::new(0));let typing_active=Rc::new(Cell::new(false));let typing_sent=Rc::new(Cell::new(None::<Instant>));
+        {
+            let window=window.clone();let room=room.clone();let commands=commands.clone();let plain=plain.clone();let encrypted=encrypted.clone();let status=status.clone();
+            attach.connect_clicked(move|_|{
+                let Some(current)=room.borrow().clone() else{return};
+                if encrypted.get()!=Some(true)&&!plain.is_active(){status.set_text("Check the encryption notice before sending an attachment.");return;}
+                let chooser=gtk::FileChooserNative::new(Some("Send attachment — up to 25 MiB"),Some(&window),gtk::FileChooserAction::Open,Some("Send file"),Some("Cancel"));
+                let commands=commands.clone();let status=status.clone();let plain=plain.clone();let room=room.clone();
+                chooser.connect_response(move|dialog,response|{
+                    if response==gtk::ResponseType::Accept{
+                        if room.borrow().as_ref().is_none_or(|room|room.id!=current.id){status.set_text("The conversation changed. Choose the attachment again.");return;}
+                        if let Some(path)=dialog.file().and_then(|f|f.path()).and_then(|p|p.to_str().map(str::to_owned)){
+                            if commands.try_send(Command::SendAttachment{room_id:current.id.clone(),path,allow_unencrypted:plain.is_active()}).is_ok(){status.set_text("Uploading attachment…");}
+                            else{status.set_text("An account request is pending. Try the attachment again shortly.");}
+                        }
+                    }
+                    dialog.destroy();
+                });chooser.show();
+            });
+        }
 
         let command=commands.clone();let room_copy=room.clone();let buffer=composer.clone();let status_copy=status.clone();let plain_copy=plain.clone();let active=typing_active.clone();let sent=typing_sent.clone();
         send.connect_clicked(move|button|{
@@ -211,7 +232,7 @@ impl ChatWindow {
         let window_copy=window.clone();let hooks=hidden_hooks.clone();close_menu.connect_clicked(move|_|{window_copy.hide();for hook in hooks.borrow().iter(){(hook)();}});
         let hooks=hidden_hooks.clone();window.connect_close_request(move|window|{window.hide();for hook in hooks.borrow().iter(){(hook)();}gtk::glib::Propagation::Stop});
 
-        Self{window,heading,subtitle,avatar,transcript,scroll,empty,typing,older,composer,send,plain,security,status,room,drafts,encrypted,peer_status,typing_generation,typing_active,typing_sent,hidden_hooks,commands}
+        Self{window,heading,subtitle,avatar,transcript,scroll,empty,typing,older,composer,send,attach,plain,security,status,room,drafts,encrypted,peer_status,typing_generation,typing_active,typing_sent,hidden_hooks,commands}
     }
     pub fn present(&self){self.window.present();}
     pub fn notice(&self,message:&str){self.status.set_text(message);}
@@ -235,6 +256,7 @@ impl ChatWindow {
         while let Some(child)=self.transcript.first_child(){self.transcript.remove(&child);}
         let draft=self.drafts.borrow().get(room_id).cloned().unwrap_or_default();
         self.composer.buffer().set_text(&draft);self.composer.set_sensitive(true);
+        self.attach.set_sensitive(true);
         self.older.set_sensitive(false);self.typing.set_text("");self.status.set_text("");
         self.send.set_sensitive(false);self.update_subtitle();self.present();
     }
@@ -267,13 +289,14 @@ impl ChatWindow {
         self.typing.set_text("");self.typing_generation.set(self.typing_generation.get()+1);
         let adjustment=self.scroll.vadjustment();let at_end=adjustment.value()+adjustment.page_size()>=adjustment.upper()-24.0;
         while let Some(child)=self.transcript.first_child(){self.transcript.remove(&child);}
+        let attachments:HashMap<_,_>=messages.iter().filter_map(|message|message.attachment.clone().map(|attachment|(message.id.clone(),attachment))).collect();
         let messages=messages.iter().map(|message|ChatMessage{id:message.id.clone(),sender:message.sender.clone(),body:message.body.clone(),timestamp_ms:message.timestamp_ms,state:message.state,action:message.action,own:message.own}).collect::<Vec<_>>();
-        for row in shadow_messenger_core::group_messages(&messages,local_day){self.append(&row);}
+        for row in shadow_messenger_core::group_messages(&messages,local_day){self.append(&row,attachments.get(&row.id));}
         self.older.set_sensitive(messages.len()>=200);
         self.status.set_text(if messages.len()>=200{"Showing the latest 200 events. Load older messages for more."}else{""});
         if at_end{let adjustment=adjustment.clone();gtk::glib::idle_add_local_once(move||adjustment.set_value((adjustment.upper()-adjustment.page_size()).max(0.0)));}
     }
-    fn append(&self,message:&DisplayMessage){
+    fn append(&self,message:&DisplayMessage,attachment:Option<&crate::timeline::Attachment>){
         if message.day_break{
             let label=gtk::Label::new(Some(&day_label(message.timestamp_ms)));label.add_css_class("messenger-day");label.set_halign(gtk::Align::Center);
             let row=gtk::ListBoxRow::new();row.set_selectable(false);row.set_activatable(false);row.set_child(Some(&label));row.add_css_class("messenger-day-row");self.transcript.append(&row);
@@ -291,6 +314,24 @@ impl ChatWindow {
         let body=gtk::Label::new(Some(&text));
         body.set_wrap(true);body.set_wrap_mode(gtk::pango::WrapMode::WordChar);body.set_selectable(true);body.set_xalign(0.0);body.set_max_width_chars(64);
         body.add_css_class("messenger-body");if message.action{body.add_css_class("messenger-action");}bubble.append(&body);
+        if let Some(attachment)=attachment{
+            let save=gtk::Button::with_label("Save attachment…");save.set_halign(gtk::Align::Start);save.set_tooltip_text(Some("Download up to 25 MiB. The file will not open automatically."));
+            let window=self.window.clone();let attachment=attachment.clone();let commands=self.commands.clone();let status=self.status.clone();
+            save.connect_clicked(move|_|{
+                let chooser=gtk::FileChooserNative::new(Some("Save attachment"),Some(&window),gtk::FileChooserAction::Save,Some("Save"),Some("Cancel"));
+                chooser.set_current_name(&attachment.name);
+                let source=attachment.source.clone();let commands=commands.clone();let status=status.clone();
+                chooser.connect_response(move|dialog,response|{
+                    if response==gtk::ResponseType::Accept{
+                        if let Some(path)=dialog.file().and_then(|f|f.path()).and_then(|p|p.to_str().map(str::to_owned)){
+                            if commands.try_send(Command::DownloadAttachment{source:source.clone(),path}).is_ok(){status.set_text("Downloading and checking attachment…");}
+                            else{status.set_text("An account request is pending. Try saving again shortly.");}
+                        }
+                    }
+                    dialog.destroy();
+                });chooser.show();
+            });bubble.append(&save);
+        }
         let footer=gtk::Box::new(gtk::Orientation::Horizontal,6);footer.set_halign(if message.own{gtk::Align::End}else{gtk::Align::Start});
         let time=gtk::Label::new(Some(&time_label(message.timestamp_ms)));time.add_css_class("messenger-time");footer.append(&time);
         if message.state=="Queued"{let state=gtk::Label::new(Some("sending…"));state.add_css_class("messenger-time");footer.append(&state);}
@@ -311,7 +352,7 @@ impl ChatWindow {
         *self.room.borrow_mut()=None;self.drafts.borrow_mut().clear();self.encrypted.set(None);self.typing_active.set(false);self.typing_sent.set(None);
         self.window.hide();for hook in self.hidden_hooks.borrow().iter(){(hook)();}
         self.heading.set_text("Conversation");self.subtitle.set_text("Not connected");self.composer.buffer().set_text("");self.composer.set_sensitive(false);
-        self.send.set_sensitive(false);self.typing.set_text("");self.status.set_text("");self.security.set_visible(false);self.plain.set_visible(false);self.plain.set_active(false);
+        self.send.set_sensitive(false);self.attach.set_sensitive(false);self.typing.set_text("");self.status.set_text("");self.security.set_visible(false);self.plain.set_visible(false);self.plain.set_active(false);
         self.empty.set_text("Choose a conversation.");self.empty.set_visible(true);while let Some(child)=self.transcript.first_child(){self.transcript.remove(&child);}
     }
     #[allow(dead_code)]

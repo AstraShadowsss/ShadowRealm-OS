@@ -1,6 +1,6 @@
 # Shadow Messenger release checklist
 
-Shadow Messenger is included in the private r5 development image as a test-account preview. It is not part of the public r4 image and must not be called production-ready.
+The Linux 0.1.3 package is included in the published R5 image. Windows and Android builds are separate development previews; their platform-specific checks do not change the published Linux image. Windows check procedures are in `windows/tests/README.md`.
 
 - [x] Editable native GTK and Matrix adapter source.
 - [x] Independent core validation and ordering tests.

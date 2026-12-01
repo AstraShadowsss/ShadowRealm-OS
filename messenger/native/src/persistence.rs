@@ -265,6 +265,24 @@ mod encrypted_message_integration {
             let raw:serde_json::Value=serde_json::from_slice(&raw).unwrap();
             assert_eq!(raw["type"],"m.room.encrypted");assert!(raw["content"].get("body").is_none());
             loop{let rows=timeline.updates.recv().await.unwrap();if rows.iter().any(|message|message.body==body){break;}}
+            let temp=std::env::temp_dir().join(format!("messenger-attachment-{}",random_hex(8).unwrap().as_str()));
+            fs::create_dir(&temp).unwrap();
+            let original=temp.join("roundtrip.txt");let downloaded=temp.join("received.txt");
+            let payload=b"Disposable encrypted attachment round trip\n";
+            fs::write(&original,payload).unwrap();
+            timeline.send_attachment(original.to_str().unwrap(),false).await.unwrap();
+            let attachment=loop{
+                let rows=timeline.updates.recv().await.unwrap();
+                if let Some(attachment)=rows.iter().filter_map(|row|row.attachment.clone()).find(|attachment|attachment.name=="roundtrip.txt"){break attachment;}
+            };
+            assert!(matches!(&attachment.source,matrix_sdk::ruma::events::room::MediaSource::Encrypted(_)));
+            crate::timeline::download_attachment(&bob,attachment.source.clone(),downloaded.to_str().unwrap()).await.unwrap();
+            assert_eq!(fs::read(&downloaded).unwrap(),payload);
+            assert!(crate::timeline::download_attachment(&bob,attachment.source,downloaded.to_str().unwrap()).await.is_err(),"Existing files must not be overwritten");
+            assert_eq!(fs::read(&downloaded).unwrap(),payload);
+            let oversized=temp.join("too-large.bin");fs::File::create(&oversized).unwrap().set_len((crate::timeline::MAX_ATTACHMENT_BYTES+1) as u64).unwrap();
+            assert!(timeline.send_attachment(oversized.to_str().unwrap(),false).await.is_err());
+            fs::remove_dir_all(&temp).unwrap();
             drop(timeline);a_sync.abort();b_sync.abort();bob.logout().await.unwrap();forget(&alice).await.unwrap();
         }).await.expect("Encrypted fixture exchange exceeded its time limit");
     }

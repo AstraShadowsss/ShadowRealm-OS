@@ -1,16 +1,28 @@
 //! Persistent credentials use the operating system secure store; no plaintext fallback.
-use keyring::{Entry, Error};
+use keyring::Entry;
+#[cfg(any(not(windows),test))]
+use keyring::Error;
+#[cfg(not(windows))]
 use zeroize::Zeroizing;
+#[cfg(windows)]
+#[path="windows_vault.rs"]
+mod windows_sessions;
 
 const SERVICE: &str = "org.shadowrealm_os.Messenger";
 
-pub struct Vault { entry: Entry }
+pub struct Vault { entry: Entry, #[cfg(windows)] account:String }
 impl Vault {
     pub fn primary_account() -> Result<Self, &'static str> {
-        Entry::new(SERVICE, "primary-account")
-            .map(|entry| Self { entry })
+        let account="primary-account".to_owned();
+        #[cfg(test)]
+        let account=if std::env::var("SHADOW_MESSENGER_ISOLATED_KEYRING_TEST").as_deref()==Ok("1"){
+            format!("test-{}",std::env::var("SHADOW_MESSENGER_TEST_NAMESPACE").unwrap_or_else(|_|std::process::id().to_string()))
+        }else{account};
+        Entry::new(SERVICE, &account)
+            .map(|entry| Self { entry, #[cfg(windows)] account })
             .map_err(|_| "The desktop keyring could not be opened.")
     }
+    #[cfg(not(windows))]
     pub fn load(&self) -> Result<Option<Zeroizing<String>>, &'static str> {
         match self.entry.get_password() {
             Ok(value) => Ok(Some(Zeroizing::new(value))),
@@ -18,10 +30,12 @@ impl Vault {
             Err(_) => Err("Unlock the desktop keyring to restore this account."),
         }
     }
+    #[cfg(not(windows))]
     pub fn save(&self, serialized_session: &str) -> Result<(), &'static str> {
         self.entry.set_password(serialized_session)
             .map_err(|_| "The account was not saved. Unlock the desktop keyring and try again.")
     }
+    #[cfg(not(windows))]
     pub fn remove(&self) -> Result<(), &'static str> {
         match self.entry.delete_credential() {
             Ok(()) | Err(Error::NoEntry) => Ok(()),
@@ -37,7 +51,7 @@ mod tests {
     #[ignore = "requires a separate disposable Secret Service session"]
     fn secret_service_round_trip(){
         assert_eq!(std::env::var("SHADOW_MESSENGER_ISOLATED_KEYRING_TEST").as_deref(),Ok("1"));
-        let vault=Vault{entry:Entry::new(SERVICE,"storage-regression").unwrap()};
+        let vault=Vault{entry:Entry::new(SERVICE,"storage-regression").unwrap(), #[cfg(windows)] account:"storage-regression".into()};
         assert!(vault.load().unwrap().is_none());
         vault.save("non-sensitive test session payload").unwrap();
         assert_eq!(vault.load().unwrap().unwrap().as_str(),"non-sensitive test session payload");

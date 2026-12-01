@@ -13,6 +13,8 @@ pub enum Command {
     OpenRoom(String),
     LoadOlder,
     Send{room_id:String,body:String,allow_unencrypted:bool,action:bool},
+    SendAttachment{room_id:String,path:String,allow_unencrypted:bool},
+    DownloadAttachment{source:matrix_sdk::ruma::events::room::MediaSource,path:String},
     RetryPending,
     SetStatus{presence:Presence,message:String},
     Buddies,
@@ -162,6 +164,17 @@ pub fn start()->(Sender<Command>,Receiver<Event>){
                         }
                         Command::RetryPending=>{
                             timeline.as_ref().ok_or("Choose a conversation first.")?.retry_pending();
+                        }
+                        Command::SendAttachment{room_id,path,allow_unencrypted}=>{
+                            let opened=timeline.as_ref().ok_or("Choose a conversation first.")?;
+                            if opened.room_id()!=room_id{return Err("The selected conversation changed. Choose the attachment again.".into());}
+                            opened.send_attachment(&path,allow_unencrypted).await?;
+                            let _=events.send(Event::ConversationAction("Attachment sent.".into())).await;
+                        }
+                        Command::DownloadAttachment{source,path}=>{
+                            let client=session.as_ref().ok_or("Sign in first.")?.client();
+                            crate::timeline::download_attachment(client,source,&path).await?;
+                            let _=events.send(Event::ConversationAction("Attachment saved. Open it only if you trust its sender.".into())).await;
                         }
                         Command::SetStatus{presence,message}=>{
                             let message=shadow_messenger_core::validate_status(&message).map_err(str::to_owned)?.to_owned();

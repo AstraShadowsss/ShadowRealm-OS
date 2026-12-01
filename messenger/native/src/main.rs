@@ -1,6 +1,8 @@
 #![recursion_limit = "256"]
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod platform;
+#[cfg(windows)]
+mod windows_runtime;
 mod window_bounds;
 mod matrix;
 mod vault;
@@ -24,15 +26,37 @@ mod sound;
 use std::{cell::{Cell,RefCell},collections::{HashMap,HashSet},rc::Rc};
 use async_channel::Sender;
 use gtk::{glib,prelude::*};
-#[cfg(not(windows))]
 use gtk::glib::variant::ToVariant;
 use shadow_messenger_core::{Buddy,Connection,Presence};
 use worker::{Command,Event};
 
 fn main() -> glib::ExitCode {
     platform::init_runtime();
+    #[cfg(windows)]
+    let (activation_tx,activation_rx)=async_channel::bounded(32);
+    #[cfg(windows)]
+    let _instance=match windows_runtime::claim_instance(activation_tx.clone()){
+        Ok(windows_runtime::Instance::Primary(guard))=>guard,
+        Ok(windows_runtime::Instance::Forwarded)=>return glib::ExitCode::SUCCESS,
+        Err(message)=>{eprintln!("{message}");return glib::ExitCode::FAILURE;}
+    };
+    #[cfg(windows)]
+    windows_runtime::start_notifications(activation_tx);
     let app=gtk::Application::builder().application_id("org.shadowrealm_os.Messenger").build();
     app.connect_activate(build);
+    #[cfg(windows)]
+    {
+        let app_weak=app.downgrade();
+        glib::MainContext::default().spawn_local(async move{
+            while let Ok(activation)=activation_rx.recv().await{
+                let Some(app)=app_weak.upgrade()else{break};
+                app.activate();
+                if let windows_runtime::Activation::Room(room)=activation{
+                    app.activate_action("open-room",Some(&room.to_variant()));
+                }
+            }
+        });
+    }
     app.run()
 }
 
@@ -101,12 +125,17 @@ fn time_now()->String{
     glib::DateTime::now_local().ok().and_then(|date|date.format("%H:%M").ok()).map(|text|text.to_string()).unwrap_or_default()
 }
 fn notify(app:&gtk::Application,room_id:&str,title:&str,body:&str,mention:bool){
+    #[cfg(windows)]
+    {let _=(app,mention);windows_runtime::notify(room_id,title,body);}
+    #[cfg(not(windows))]
+    {
     let notification=gtk::gio::Notification::new(title);
     notification.set_body(Some(body));
     if mention{notification.set_priority(gtk::gio::NotificationPriority::High);}
     #[cfg(not(windows))]
     notification.add_button_with_target_value("Open","app.open-room",Some(&room_id.to_variant()));
     app.send_notification(Some(&format!("shadow-messenger:{room_id}")),&notification);
+    }
 }
 fn add_action(window:&gtk::ApplicationWindow,name:&str,callback:impl Fn()+ 'static){
     let action=gtk::gio::SimpleAction::new(name,None);action.connect_activate(move|_,_|callback());window.add_action(&action);
@@ -154,6 +183,9 @@ fn about(parent:&gtk::Window){
     let version=gtk::Label::new(Some(&format!("Version {}",env!("CARGO_PKG_VERSION"))));version.set_xalign(0.0);version.add_css_class("messenger-muted");
     titles.append(&title);titles.append(&version);header.append(&titles);root.append(&header);
     let note=gtk::Label::new(Some("A native GTK4 Matrix client for ShadowRealm-OS. Encrypted rooms use Matrix end-to-end encryption."));note.set_wrap(true);note.set_xalign(0.0);note.add_css_class("messenger-muted");
+    #[cfg(windows)]
+    let license=gtk::Label::new(Some("Original project code is MIT licensed. Dependency notices and source locations are included in the Licenses folder beside Shadow Messenger.exe."));
+    #[cfg(not(windows))]
     let license=gtk::Label::new(Some("Original project code is MIT licensed. Dependency notices and source locations are included in /usr/share/doc/shadowrealm-os-messenger/third-party."));license.set_wrap(true);license.set_xalign(0.0);license.add_css_class("messenger-muted");
     let close=gtk::Button::with_label("Close");close.set_halign(gtk::Align::End);let window_copy=window.clone();close.connect_clicked(move|_|{window_copy.close();});
     for widget in [note.upcast_ref::<gtk::Widget>(),license.upcast_ref(),close.upcast_ref()]{root.append(widget);}
@@ -191,6 +223,9 @@ fn build(app:&gtk::Application){
         let commands=commands.clone();let chat=chat.clone();let selected=selected.clone();let buddies=buddies.clone();let app=app.clone();let loaded=loaded.clone();let last_ids=last_ids.clone();
         let preferences=preferences.clone();let conversation_views=conversation_views.clone();let security_views=security_views.clone();let recovery_views=recovery_views.clone();let registration_views=registration_views.clone();let hooked=Rc::new(Cell::new(false));
         Rc::new(move|room_id,name|{
+            #[cfg(windows)]
+            windows_runtime::withdraw(&room_id);
+            #[cfg(not(windows))]
             app.withdraw_notification(&format!("shadow-messenger:{room_id}"));
             if selected.borrow().as_deref()==Some(room_id.as_str()){if let Some(view)=chat.borrow().as_ref(){view.present();}return;}
             let buddy= buddies.borrow().values().find(|buddy|buddy.room_id==room_id).map(presence_line);
