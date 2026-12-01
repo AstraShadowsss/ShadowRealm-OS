@@ -21,8 +21,9 @@ while queue:
  seen.add(key);text=subprocess.check_output(['objdump','-p',str(binary)],text=True,errors='replace')
  for name in re.findall(r'DLL Name:\s*(\S+)',text):
   name=name.lower()
-  if name.startswith(('api-ms-win-','ext-ms-win-')) or name in system:continue
+  if name.startswith(('api-ms-win-','ext-ms-win-')):continue
   source=dlls.get(name)
+  if source is None and name in system:continue
   if source is None:raise SystemExit('Missing runtime dependency: '+name)
   dest=root/source.name
   if not dest.exists():shutil.copy2(source,dest)
@@ -30,6 +31,9 @@ while queue:
 # Copy the exact GTK runtime package notices, not just the application's license.
 tree(prefix/'share/licenses',root/'Licenses/Runtime')
 shutil.copy2(repo/'LICENSE',root/'Licenses/Shadow-Messenger-MIT.txt')
+notices=root/'Licenses/Rust-dependencies'
+subprocess.run(['python',str(repo/'messenger/collect-notices.py'),str(notices)],check=True)
+shutil.copy2(repo/'messenger/native/Cargo.lock',notices/'Cargo.lock')
 (root/'Licenses/MSYS2-packages.txt').write_text(subprocess.check_output(['pacman','-Q'],text=True),encoding='utf-8')
 (root/'Licenses/Runtime-sources.txt').write_text('GTK runtime packages are supplied by MSYS2. Exact installed versions are listed in MSYS2-packages.txt. Package metadata and source recipes: https://packages.msys2.org/ and https://github.com/msys2/MINGW-packages . Bundled libraries retain their own licenses.\n',encoding='utf-8')
 modes=json.loads((repo/'components/icon-studio/engine/palettes.json').read_text(encoding='utf-8'))

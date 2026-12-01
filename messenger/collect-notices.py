@@ -12,7 +12,10 @@ metadata = json.loads(subprocess.check_output([
     '--manifest-path', str(base/'native/Cargo.toml')], text=True))
 args.output.mkdir(parents=True, exist_ok=True)
 sysroot = Path(subprocess.check_output(['rustc', '--print', 'sysroot'], text=True).strip())
-rust_docs = sysroot/'share/doc/rust'
+rust_docs = next((candidate for candidate in (sysroot/'share/doc/rust', sysroot/'share/doc/rustc')
+                  if (candidate/'COPYRIGHT-library.html').is_file() and (candidate/'licenses').is_dir()), None)
+if rust_docs is None:
+    raise SystemExit('The toolchain standard-library copyright and license files are required.')
 toolchain = args.output/'toolchain'
 toolchain.mkdir(exist_ok=True)
 shutil.copyfile(rust_docs/'COPYRIGHT-library.html', toolchain/'COPYRIGHT-library.html')
