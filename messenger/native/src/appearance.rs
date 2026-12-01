@@ -199,9 +199,11 @@ fn refresh_text(){
             gtk::style_context_add_provider_for_display(&display,&palette,gtk::STYLE_PROVIDER_PRIORITY_APPLICATION+4);
             (base,palette)
         });
-        let root=format!(".messenger-window {{ font-size:{:.2}pt; }}\n",9.0*percent as f64/100.0);
-        base.load_from_data(&(root+&font_rules(include_str!("style.css"),percent)));
-        palette.load_from_data(&font_rules(SHEET,percent));
+        let mut root=if percent==100{String::new()}else{format!(".messenger-window {{ font-size:{:.2}pt; }}\n",9.0*percent as f64/100.0)};
+        root.push_str(&font_rules(include_str!("style.css"),percent));base.load_from_data(&root);
+        let mode=selected_mode();
+        let rendered=super::appearance::palette().and_then(|modes|modes.get(mode.trim()).cloned()).and_then(|record|sheet(&record)).unwrap_or_default();
+        palette.load_from_data(&font_rules(&rendered,percent));
     });
 }
 pub fn set_text_scale(percent:u32)->Result<(),String>{
@@ -259,6 +261,9 @@ mod tests {
         let css=font_rules(".label {font-size:8pt; color:red; padding:12px;} .other {font-size:12px;}",150);
         assert!(css.contains("font-size:12.00pt"));assert!(css.contains("font-size:18.00px"));
         assert!(!css.contains("color"));assert!(!css.contains("padding"));
+        let rendered=sheet(&serde_json::json!({"background":"#000000","foreground":"#ffffff","accent":"#55aaff"})).unwrap();
+        let scaled=font_rules(&rendered,200);assert!(scaled.contains("font-size:16.00pt"));
+        assert!(!scaled.contains("{ink}"));
         assert_eq!(parse_text_scale(Some("500")),200);assert_eq!(parse_text_scale(Some("1")),75);
         assert_eq!(parse_text_scale(Some("100; color:red")),DEFAULT_TEXT_SCALE);
     }

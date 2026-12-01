@@ -24,6 +24,7 @@ mod sound;
 use std::{cell::{Cell,RefCell},collections::{HashMap,HashSet},rc::Rc};
 use async_channel::Sender;
 use gtk::{glib,prelude::*};
+#[cfg(not(windows))]
 use gtk::glib::variant::ToVariant;
 use shadow_messenger_core::{Buddy,Connection,Presence};
 use worker::{Command,Event};
