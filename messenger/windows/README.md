@@ -19,6 +19,6 @@ cargo build --release --locked --manifest-path messenger/native/Cargo.toml
 python messenger/windows/bundle.py --prefix /ucrt64 --binary messenger/native/target/release/shadow-messenger.exe --output outputs/Shadow-Messenger-Windows
 ```
 
-The Windows build workflow performs the same build and uploads a private-development artifact, without publishing a release or modifying the Linux APT feed.
+The Windows build workflow performs the same build and uploads a development build artifact, without publishing a release or modifying the Linux APT feed.
 
 The original application uses MIT. Bundled dependencies retain their own licenses; see Licenses. A development build is not Microsoft Authenticode-signed.

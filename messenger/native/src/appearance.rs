@@ -134,7 +134,7 @@ fn palette()->Option<serde_json::Value>{
     if data.len()>256*1024{return None;}serde_json::from_slice(&data).ok()
 }
 fn logo_path()->Option<PathBuf>{
-    let (config,base)=directories()?;
+    let (_config,base)=directories()?;
     let mode=selected_mode();
     #[cfg(windows)] {
         let modes=palette()?;let record=modes.get(mode.trim())?;
@@ -163,7 +163,7 @@ pub fn brand_logo(size:i32)->gtk::Picture{
 }
 fn refresh(provider:&gtk::CssProvider){
     refresh_logos();
-    let Some((config,_))=directories() else{return};
+    let Some((_config,_))=directories() else{return};
     let mode=selected_mode();
     let Some(modes)=palette() else{return};
     let Some(record)=modes.get(mode.trim()) else{return};let Some(css)=sheet(record) else{return};
@@ -197,7 +197,7 @@ pub fn attach<W:IsA<gtk::Widget>>(window:&W){
 pub fn refresh_now(){PROVIDER.with(|slot|if let Some(provider)=slot.borrow().as_ref(){refresh(provider);});}
 /// The palette currently inherited from ShadowRealm-OS, for the Preferences note.
 pub fn current_label()->String{
-    let Some((config,_))=directories() else{return "System theme".into()};
+    let Some((_config,_))=directories() else{return "System theme".into()};
     let mode=selected_mode();
     palette().and_then(|modes|modes.get(mode.trim()).and_then(|record|record.get("label")).and_then(|label|label.as_str()).map(str::to_owned))
         .unwrap_or_else(||"System theme".into())

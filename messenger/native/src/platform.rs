@@ -60,3 +60,22 @@ pub fn configure_icons(){
 }
 #[cfg(not(windows))]
 pub fn configure_icons(){}
+
+#[cfg(test)]
+mod tests{
+    use super::*;
+    #[test]
+    fn account_directory_is_created_privately(){
+        let mut random=[0u8;8];getrandom::fill(&mut random).unwrap();
+        let id=random.iter().map(|x|format!("{x:02x}")).collect::<String>();
+        let path=std::env::temp_dir().join(format!("shadow-messenger-storage-{id}"));
+        private_directory(&path,false).unwrap();
+        assert!(path.is_dir());
+        #[cfg(unix)] {use std::os::unix::fs::PermissionsExt;assert_eq!(fs::metadata(&path).unwrap().permissions().mode()&0o077,0);}
+        fs::remove_dir(&path).unwrap();
+    }
+    #[test]
+    fn storage_locations_are_absolute(){
+        for p in [data_dir(),config_dir(),cache_dir()].into_iter().flatten(){assert!(p.is_absolute());}
+    }
+}

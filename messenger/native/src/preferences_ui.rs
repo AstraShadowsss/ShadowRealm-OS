@@ -1,4 +1,4 @@
-//! Preferences. Appearance is deliberately read-only: Messenger follows ShadowRealm-OS.
+//! Preferences and desktop-specific appearance controls.
 use std::rc::Rc;
 use gtk::prelude::*;
 use crate::{appearance,settings};
@@ -129,13 +129,15 @@ impl Preferences {
         add_page(&stack,&general,"general");
 
         let (appearance_page,appearance_content)=page("Appearance");
+        let theme=gtk::Label::new(Some(&appearance::current_label()));
         #[cfg(not(windows))] {
-        let theme=gtk::Label::new(Some(&format!("Following ShadowRealm-OS: {}",appearance::current_label())));theme.set_xalign(0.0);theme.set_wrap(true);appearance_content.append(&theme);
+        theme.set_text(&format!("Following ShadowRealm-OS: {}",appearance::current_label()));theme.set_xalign(0.0);theme.set_wrap(true);appearance_content.append(&theme);
         let note=gtk::Label::new(Some("Shadow Messenger uses the active desktop palette for windows, navigation, message bubbles and dialogs. Change the theme in Settings → Appearance; the messenger updates without a restart."));note.set_wrap(true);note.set_xalign(0.0);note.add_css_class("messenger-muted");appearance_content.append(&note);
         let reload=gtk::Button::with_label("Reload theme");let theme_copy=theme.clone();reload.connect_clicked(move|_|{appearance::refresh_now();theme_copy.set_text(&format!("Following ShadowRealm-OS: {}",appearance::current_label()));});
         reload.set_halign(gtk::Align::Start);appearance_content.append(&reload);
         }
         #[cfg(windows)] {
+            appearance_content.append(&theme);
             let options=appearance::theme_names();let labels:Vec<&str>=options.iter().map(|(_,label)|label.as_str()).collect();
             let selector=gtk::DropDown::from_strings(&labels);
             let selected=crate::settings::get_string("theme").unwrap_or_else(||"neon".into());
@@ -219,7 +221,10 @@ impl Preferences {
         if let Some(index)=names.iter().position(|name|*name==page){
             if let Some(row)=self.nav.row_at_index(index as i32){self.nav.select_row(Some(&row));}
         }
-        if page=="appearance"{self.theme.set_text(&format!("Following ShadowRealm-OS: {}",appearance::current_label()));}
+        if page=="appearance"{
+            #[cfg(not(windows))] self.theme.set_text(&format!("Following ShadowRealm-OS: {}",appearance::current_label()));
+            #[cfg(windows)] self.theme.set_text(&appearance::current_label());
+        }
     }
     pub fn set_account(&self,account:&str){self.account.set_text(account);}
     #[allow(dead_code)]

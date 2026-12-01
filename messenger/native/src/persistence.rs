@@ -1,5 +1,6 @@
 //! SDK-encrypted local stores. Session tokens and store keys stay in Secret Service.
-use std::{fs,path::PathBuf};
+use std::path::PathBuf;
+#[cfg(test)] use std::fs;
 use matrix_sdk::{Client,authentication::matrix::MatrixSession};
 use serde::{Serialize,Deserialize};
 use zeroize::{Zeroize,Zeroizing};
