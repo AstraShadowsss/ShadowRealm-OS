@@ -2,6 +2,7 @@ use std::{cell::RefCell,path::{Path,PathBuf}};
 use gtk::prelude::*;
 
 thread_local! {
+    static TEXT_PROVIDERS:RefCell<Option<(gtk::CssProvider,gtk::CssProvider)>>=const{RefCell::new(None)};
     static PROVIDER:RefCell<Option<gtk::CssProvider>>=const{RefCell::new(None)};
     static MONITORS:RefCell<Vec<gtk::gio::FileMonitor>>=const{RefCell::new(Vec::new())};
     static LOGOS:RefCell<Vec<gtk::glib::WeakRef<gtk::Picture>>>=const{RefCell::new(Vec::new())};
@@ -163,7 +164,52 @@ pub fn brand_logo(size:i32)->gtk::Picture{
     LOGOS.with(|logos|logos.borrow_mut().push(picture.downgrade()));
     picture
 }
+#[cfg(windows)]
+pub const DEFAULT_TEXT_SCALE:u32=125;
+#[cfg(not(windows))]
+pub const DEFAULT_TEXT_SCALE:u32=100;
+fn parse_text_scale(value:Option<&str>)->u32{
+    value.and_then(|v|v.parse::<u32>().ok()).unwrap_or(DEFAULT_TEXT_SCALE).clamp(75,200)
+}
+pub fn text_scale()->u32{parse_text_scale(crate::settings::get_string("text_scale").as_deref())}
+// Override only absolute font sizes. Geometry, colors and icon sizes stay intact.
+fn font_rules(css:&str,percent:u32)->String{
+    let factor=percent.clamp(75,200) as f64/100.0;let mut result=String::new();
+    for block in css.split('}'){
+        let Some((selector,declarations))=block.rsplit_once('{') else{continue};
+        for declaration in declarations.split(';'){
+            let Some(value)=declaration.trim().strip_prefix("font-size:") else{continue};
+            let value=value.trim();
+            for unit in ["pt","px"]{
+                if let Some(number)=value.strip_suffix(unit).and_then(|v|v.trim().parse::<f64>().ok()).filter(|v|v.is_finite()&&*v>0.0){
+                    result.push_str(&format!("{} {{ font-size:{:.2}{}; }}\n",selector.trim(),number*factor,unit));
+                }
+            }
+        }
+    }
+    result
+}
+fn refresh_text(){
+    let Some(display)=gtk::gdk::Display::default() else{return};let percent=text_scale();
+    TEXT_PROVIDERS.with(|slot|{
+        let mut slot=slot.borrow_mut();
+        let (base,palette)=slot.get_or_insert_with(||{
+            let base=gtk::CssProvider::new();let palette=gtk::CssProvider::new();
+            gtk::style_context_add_provider_for_display(&display,&base,gtk::STYLE_PROVIDER_PRIORITY_APPLICATION+3);
+            gtk::style_context_add_provider_for_display(&display,&palette,gtk::STYLE_PROVIDER_PRIORITY_APPLICATION+4);
+            (base,palette)
+        });
+        let root=format!(".messenger-window {{ font-size:{:.2}pt; }}\n",9.0*percent as f64/100.0);
+        base.load_from_data(&(root+&font_rules(include_str!("style.css"),percent)));
+        palette.load_from_data(&font_rules(SHEET,percent));
+    });
+}
+pub fn set_text_scale(percent:u32)->Result<(),String>{
+    crate::settings::set_string("text_scale",&percent.clamp(75,200).to_string())?;
+    refresh_text();Ok(())
+}
 fn refresh(provider:&gtk::CssProvider){
+    refresh_text();
     refresh_logos();
     let Some((_config,_))=directories() else{return};
     let mode=selected_mode();
@@ -208,6 +254,14 @@ pub fn current_label()->String{
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn text_scaling_changes_fonts_without_colors_or_geometry(){
+        let css=font_rules(".label {font-size:8pt; color:red; padding:12px;} .other {font-size:12px;}",150);
+        assert!(css.contains("font-size:12.00pt"));assert!(css.contains("font-size:18.00px"));
+        assert!(!css.contains("color"));assert!(!css.contains("padding"));
+        assert_eq!(parse_text_scale(Some("500")),200);assert_eq!(parse_text_scale(Some("1")),75);
+        assert_eq!(parse_text_scale(Some("100; color:red")),DEFAULT_TEXT_SCALE);
+    }
     #[test]
     fn palette_values_cannot_inject_css(){
         assert!(sheet(&serde_json::json!({"background":"#000000","foreground":"#ffffff","accent":"#55aaff"})).is_some());

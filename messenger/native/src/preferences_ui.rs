@@ -152,6 +152,20 @@ impl Preferences {
             });
             appearance_content.append(&gtk::Label::new(Some("Theme")));appearance_content.append(&selector);
         }
+        let text_title=gtk::Label::new(Some("Text size"));text_title.set_xalign(0.0);appearance_content.append(&text_title);
+        let text_row=gtk::Box::new(gtk::Orientation::Horizontal,8);
+        let text_size=gtk::SpinButton::with_range(75.0,200.0,5.0);text_size.set_digits(0);text_size.set_numeric(true);
+        text_size.set_value(appearance::text_scale() as f64);text_size.set_tooltip_text(Some("Text size in percent. Applies immediately throughout Messenger."));
+        let text_status=status.clone();text_size.connect_value_changed(move|control|{
+            match appearance::set_text_scale(control.value_as_int() as u32){
+                Ok(())=>text_status.set_text("Text size saved."),Err(error)=>text_status.set_text(&error)
+            }
+        });
+        let reset_text=gtk::Button::with_label("Reset");let control=text_size.clone();
+        reset_text.connect_clicked(move|_|control.set_value(appearance::DEFAULT_TEXT_SCALE as f64));
+        text_row.append(&text_size);text_row.append(&gtk::Label::new(Some("%")));text_row.append(&reset_text);appearance_content.append(&text_row);
+        let text_note=gtk::Label::new(Some("Changes message text, menus, labels and settings. Your choice is kept when you change themes or reopen Messenger."));
+        text_note.set_wrap(true);text_note.set_xalign(0.0);text_note.add_css_class("messenger-muted");appearance_content.append(&text_note);
         add_page(&stack,&appearance_page,"appearance");
 
         let (notifications,notifications_content)=page("Notifications");
