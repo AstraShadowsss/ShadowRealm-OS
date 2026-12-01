@@ -34,6 +34,14 @@ jobs:
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-nasm
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            messenger/native/target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: messenger-windows-ucrt64-${{ hashFiles('messenger/native/Cargo.lock') }}-v1
+          restore-keys: messenger-windows-ucrt64-
       - name: Build and test
         run: |
           cargo build --release --locked --manifest-path messenger/native/Cargo.toml

@@ -14,7 +14,7 @@ tree(repo/'messenger/packaging/icons',root/'share/icons')
 loader=prefix/'lib/gdk-pixbuf-2.0/2.10.0/loaders';tree(loader,root/'lib/gdk-pixbuf-2.0/2.10.0/loaders')
 helper=prefix/'bin/gdk-pixbuf-query-loaders.exe'
 if helper.is_file():shutil.copy2(helper,root/helper.name)
-queue=list(root.rglob('*.dll'))+list(root.glob('*.exe'));seen=set();dlls={f.name.lower():f for f in (prefix/'bin').glob('*.dll')};system={f.name.lower() for f in (Path(os.environ['SYSTEMROOT'])/'System32').glob('*.dll')}
+queue=list(root.rglob('*.dll'))+list(root.glob('*.exe'));seen=set();dlls={f.name.lower():f for f in (prefix/'bin').glob('*.dll')};system={f.name.lower() for f in (Path(os.environ['SYSTEMROOT'])/'System32').iterdir()}
 while queue:
  binary=queue.pop();key=binary.name.lower()
  if key in seen:continue

@@ -118,6 +118,7 @@ fn sheet(record:&serde_json::Value)->Option<String>{
         .replace("{dot_online}",dot_online).replace("{dot_away}",dot_away).replace("{dot_dnd}",dot_dnd)
         .replace("{dot_neutral}",dot_neutral).replace("{error}",error))
 }
+#[cfg(not(windows))]
 fn home()->Option<PathBuf>{std::env::var_os("HOME").map(PathBuf::from).filter(|path|path.is_absolute())}
 #[cfg(not(windows))]
 fn directories()->Option<(PathBuf,PathBuf)>{
@@ -133,18 +134,19 @@ fn palette()->Option<serde_json::Value>{
     let (_,base)=directories()?;let data=std::fs::read(base.join("appearance-modes.json")).ok()?;
     if data.len()>256*1024{return None;}serde_json::from_slice(&data).ok()
 }
+#[cfg(not(windows))]
 fn logo_path()->Option<PathBuf>{
-    let (_config,base)=directories()?;
-    let mode=selected_mode();
-    #[cfg(windows)] {
-        let modes=palette()?;let record=modes.get(mode.trim())?;
-        let theme=record.get("icons")?.as_str()?;
-        return crate::platform::bundle_dir().map(|root|root.join("share/icons").join(theme).join("256x256/apps/shadow-messenger-app.png")).filter(|p|p.is_file());
-    }
+    let (_,base)=directories()?;let mode=selected_mode();
     if let Some(path)=palette().and_then(|modes|modes.get(mode.trim()).and_then(|record|record.get("logo")).and_then(|value|value.as_str()).map(PathBuf::from)){
         if path.is_absolute()&&path.is_file(){return Some(path);}
     }
     let fallback=base.join("logo.png");fallback.is_file().then_some(fallback)
+}
+#[cfg(windows)]
+fn logo_path()->Option<PathBuf>{
+    let mode=selected_mode();let modes=palette()?;let record=modes.get(mode.trim())?;
+    let theme=record.get("icons")?.as_str()?;
+    crate::platform::bundle_dir().map(|root|root.join("share/icons").join(theme).join("256x256/apps/shadow-messenger-app.png")).filter(|p|p.is_file())
 }
 fn refresh_logos(){
     let path=logo_path();

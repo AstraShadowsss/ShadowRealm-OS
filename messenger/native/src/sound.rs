@@ -1,7 +1,8 @@
 //! Original short notification tones. Playback is best-effort: a missing
 //! audio server or file must never interrupt messaging.
-use std::{cell::RefCell,fs,path::{Path,PathBuf},process::{Command,Stdio}};
+use std::{cell::RefCell,fs,path::{Path,PathBuf}};
 use gtk::prelude::*;
+#[cfg(not(windows))] use std::process::{Command,Stdio};
 
 thread_local! {
     static PLAYERS:RefCell<Vec<gtk::MediaFile>>=const{RefCell::new(Vec::new())};
@@ -42,6 +43,7 @@ fn fallback_media(path:&Path){
         players.push(media);
     });
 }
+#[cfg(not(windows))]
 fn play_external_with(path:&Path,players:&[(&str,Vec<String>)])->bool{
     for (program,args) in players{
         if !Path::new(program).is_file(){continue;}

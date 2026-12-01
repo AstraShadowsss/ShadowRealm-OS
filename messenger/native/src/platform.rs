@@ -56,7 +56,6 @@ pub fn init_runtime(){}
 
 #[cfg(windows)]
 pub fn configure_icons(){
-    use gtk::prelude::*;
     if let (Some(root),Some(display))=(bundle_dir(),gtk::gdk::Display::default()){
         gtk::IconTheme::for_display(&display).add_search_path(root.join("share/icons"));
     }
