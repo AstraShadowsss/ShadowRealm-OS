@@ -29,6 +29,9 @@ pub fn private_directory(path:&Path,recursive:bool)->Result<(),String>{
 pub fn bundle_dir()->Option<PathBuf>{std::env::current_exe().ok()?.parent().map(Path::to_path_buf)}
 #[cfg(windows)]
 pub fn init_runtime(){
+    // Establish the Windows taskbar/notification identity before creating windows.
+    let app_id:Vec<u16>="org.shadowrealm_os.Messenger".encode_utf16().chain(Some(0)).collect();
+    unsafe {windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(app_id.as_ptr());}
     // All paths are established before GTK and its worker threads start.
     if let Some(root)=bundle_dir(){
         unsafe { std::env::set_var("GSETTINGS_SCHEMA_DIR",root.join("share/glib-2.0/schemas")); }

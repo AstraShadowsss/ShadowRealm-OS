@@ -24,7 +24,7 @@ keyring = { version = "=3.6.3", features = ["sync-secret-service", "crypto-rust"
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "=3.6.3", features = ["windows-native"] }
-windows-sys = { version = "=0.61.2", features = ["Win32_Media_Audio"] }
+windows-sys = { version = "=0.61.2", features = ["Win32_Media_Audio", "Win32_UI_Shell"] }
 
 [profile.dev]
 debug = 0

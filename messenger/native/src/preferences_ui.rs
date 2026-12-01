@@ -69,7 +69,10 @@ fn sound_row(event:&str,title:&str,note:&str,parent:&gtk::Window,status:&gtk::La
         let chooser=gtk::FileChooserDialog::new(Some("Choose a sound"),Some(&choose_parent),gtk::FileChooserAction::Open,
             &[("Cancel",gtk::ResponseType::Cancel),("Use sound",gtk::ResponseType::Accept)]);
         let filter=gtk::FileFilter::new();filter.set_name(Some("Audio files"));
+        #[cfg(not(windows))]
         for pattern in ["*.wav","*.ogg","*.oga","*.mp3","*.flac"]{filter.add_pattern(pattern);}
+        #[cfg(windows)]
+        {filter.set_name(Some("WAV sounds"));filter.add_pattern("*.wav");filter.add_pattern("*.WAV");}
         chooser.add_filter(&filter);
         let key=choose_key.clone();let event=choose_event.clone();let current=choose_current.clone();
         let status=choose_status.clone();let action=choose_action.clone();
@@ -142,9 +145,9 @@ impl Preferences {
             let selector=gtk::DropDown::from_strings(&labels);
             let selected=crate::settings::get_string("theme").unwrap_or_else(||"neon".into());
             selector.set_selected(options.iter().position(|(id,_)|id==&selected).unwrap_or(0) as u32);
-            let status_copy=status.clone();selector.connect_selected_notify(move|selector|{
+            let status_copy=status.clone();let theme_copy=theme.clone();selector.connect_selected_notify(move|selector|{
                 if let Some((id,_))=options.get(selector.selected() as usize){
-                    match crate::settings::set_string("theme",id){Ok(())=>{appearance::refresh_now();status_copy.set_text("Theme saved.");},Err(error)=>status_copy.set_text(&error)}
+                    match crate::settings::set_string("theme",id){Ok(())=>{appearance::refresh_now();theme_copy.set_text(&appearance::current_label());status_copy.set_text("Theme saved.");},Err(error)=>status_copy.set_text(&error)}
                 }
             });
             appearance_content.append(&gtk::Label::new(Some("Theme")));appearance_content.append(&selector);
