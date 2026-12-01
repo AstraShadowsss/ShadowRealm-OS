@@ -119,8 +119,15 @@ fn sheet(record:&serde_json::Value)->Option<String>{
         .replace("{dot_neutral}",dot_neutral).replace("{error}",error))
 }
 fn home()->Option<PathBuf>{std::env::var_os("HOME").map(PathBuf::from).filter(|path|path.is_absolute())}
+#[cfg(not(windows))]
 fn directories()->Option<(PathBuf,PathBuf)>{
     let home=home()?;Some((home.join(".config/shadowrealm-os"),home.join(".local/share/shadow-link")))
+}
+#[cfg(windows)]
+fn directories()->Option<(PathBuf,PathBuf)>{Some((crate::platform::config_dir()?,crate::platform::bundle_dir()?.join("share/messenger")))}
+fn selected_mode()->String{
+    #[cfg(windows)] {return crate::settings::get_string("theme").unwrap_or_else(||"neon".into());}
+    #[cfg(not(windows))] {directories().and_then(|(config,_)|std::fs::read_to_string(config.join("appearance-mode")).ok()).unwrap_or_default()}
 }
 fn palette()->Option<serde_json::Value>{
     let (_,base)=directories()?;let data=std::fs::read(base.join("appearance-modes.json")).ok()?;
@@ -128,7 +135,12 @@ fn palette()->Option<serde_json::Value>{
 }
 fn logo_path()->Option<PathBuf>{
     let (config,base)=directories()?;
-    let mode=std::fs::read_to_string(config.join("appearance-mode")).unwrap_or_default();
+    let mode=selected_mode();
+    #[cfg(windows)] {
+        let modes=palette()?;let record=modes.get(mode.trim())?;
+        let theme=record.get("icons")?.as_str()?;
+        return crate::platform::bundle_dir().map(|root|root.join("share/icons").join(theme).join("256x256/apps/shadow-messenger-app.png")).filter(|p|p.is_file());
+    }
     if let Some(path)=palette().and_then(|modes|modes.get(mode.trim()).and_then(|record|record.get("logo")).and_then(|value|value.as_str()).map(PathBuf::from)){
         if path.is_absolute()&&path.is_file(){return Some(path);}
     }
@@ -152,7 +164,7 @@ pub fn brand_logo(size:i32)->gtk::Picture{
 fn refresh(provider:&gtk::CssProvider){
     refresh_logos();
     let Some((config,_))=directories() else{return};
-    let Ok(mode)=std::fs::read_to_string(config.join("appearance-mode")) else{return};
+    let mode=selected_mode();
     let Some(modes)=palette() else{return};
     let Some(record)=modes.get(mode.trim()) else{return};let Some(css)=sheet(record) else{return};
     if let Some(settings)=gtk::Settings::default(){settings.set_gtk_application_prefer_dark_theme(!record.get("light").and_then(|value|value.as_bool()).unwrap_or(false));}
@@ -186,7 +198,7 @@ pub fn refresh_now(){PROVIDER.with(|slot|if let Some(provider)=slot.borrow().as_
 /// The palette currently inherited from ShadowRealm-OS, for the Preferences note.
 pub fn current_label()->String{
     let Some((config,_))=directories() else{return "System theme".into()};
-    let Ok(mode)=std::fs::read_to_string(config.join("appearance-mode")) else{return "System theme".into()};
+    let mode=selected_mode();
     palette().and_then(|modes|modes.get(mode.trim()).and_then(|record|record.get("label")).and_then(|label|label.as_str()).map(str::to_owned))
         .unwrap_or_else(||"System theme".into())
 }
@@ -214,4 +226,11 @@ mod tests {
             assert!(failures.borrow().is_empty(),"{name}: {:?}",failures.borrow());
         }
     }
+}
+
+#[cfg(windows)]
+pub fn theme_names()->Vec<(String,String)>{
+    palette().and_then(|v|v.as_object().cloned()).map(|modes|modes.into_iter().map(|(id,v)|{
+        let label=v.get("label").and_then(|x|x.as_str()).unwrap_or(&id).to_owned();(id,label)
+    }).collect()).unwrap_or_default()
 }

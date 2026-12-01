@@ -1,5 +1,5 @@
 //! SDK-encrypted local stores. Session tokens and store keys stay in Secret Service.
-use std::{fs,io::Read,os::unix::fs::{DirBuilderExt,PermissionsExt},path::PathBuf};
+use std::{fs,path::PathBuf};
 use matrix_sdk::{Client,authentication::matrix::MatrixSession};
 use serde::{Serialize,Deserialize};
 use zeroize::{Zeroize,Zeroizing};
@@ -16,12 +16,8 @@ pub struct SavedAccount {
 impl Drop for SavedAccount {fn drop(&mut self){self.store_key.zeroize();}}
 
 fn data_root()->Result<PathBuf,String>{
-    let root=std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p|p.is_absolute())
-        .or_else(||std::env::var_os("HOME").map(PathBuf::from).filter(|p|p.is_absolute()).map(|p|p.join(".local/share")))
-        .ok_or("The user data directory is unavailable.")?.join("shadow-messenger/accounts");
-    fs::DirBuilder::new().recursive(true).mode(0o700).create(&root).map_err(|_|"Could not create private account storage.")?;
-    let m=fs::symlink_metadata(&root).map_err(|_|"Account storage is unavailable.")?;
-    if !m.is_dir() || m.permissions().mode()&0o077!=0 {return Err("Account storage must be a private directory.".into());}
+    let root=crate::platform::data_dir().ok_or("The user data directory is unavailable.")?.join("accounts");
+    crate::platform::private_directory(&root,true)?;
     Ok(root)
 }
 fn database_path(id:&str)->Result<PathBuf,String>{
@@ -30,7 +26,7 @@ fn database_path(id:&str)->Result<PathBuf,String>{
 }
 fn random_hex(count:usize)->Result<Zeroizing<String>,String>{
     let mut bytes=Zeroizing::new(vec![0u8;count]);
-    fs::File::open("/dev/urandom").and_then(|mut f|f.read_exact(&mut bytes)).map_err(|_|"Secure random data is unavailable.")?;
+    getrandom::fill(&mut bytes).map_err(|_|"Secure random data is unavailable.")?;
     Ok(Zeroizing::new(bytes.iter().map(|b|format!("{b:02x}")).collect()))
 }
 async fn saved()->Result<Option<Zeroizing<String>>,String>{
@@ -79,7 +75,7 @@ pub async fn login(server:String,username:String,password:Zeroizing<String>)->Re
     let server=shadow_messenger_core::validate_homeserver(&server).map_err(str::to_owned)?;
     if saved().await?.is_some(){return Err("Restore or remove the saved account before adding another.".into());}
     let id=random_hex(16)?.to_string();let key=random_hex(32)?;let path=database_path(&id)?;
-    fs::DirBuilder::new().mode(0o700).create(&path).map_err(|_|"Could not create private account storage.")?;
+    crate::platform::private_directory(&path,false)?;
     let client=client_builder(&server)?.sqlite_store(path,Some(key.as_str())).build().await
         .map_err(|_|"Could not open the encrypted account store or connect to the homeserver.")?;
     if let Err(error)=client.matrix_auth().login_username(username,password.as_str()).initial_device_display_name("Shadow Messenger").send().await{
@@ -107,7 +103,7 @@ pub async fn register(server:String,username:String,password:Zeroizing<String>,t
     if password.chars().count()<8{return Err("Choose a password with at least 8 characters.".into());}
     if saved().await?.is_some(){return Err("Restore or remove the saved account before adding another.".into());}
     let id=random_hex(16)?.to_string();let key=random_hex(32)?;let path=database_path(&id)?;
-    fs::DirBuilder::new().mode(0o700).create(&path).map_err(|_|"Could not create private account storage.")?;
+    crate::platform::private_directory(&path,false)?;
     let client=client_builder(&server)?.sqlite_store(path,Some(key.as_str())).build().await
         .map_err(|_|"Could not open the encrypted account store or connect to the homeserver.")?;
     let mut auth:Option<AuthData>=None;

@@ -16,9 +16,7 @@ fn bytes(name:&str)->Option<&'static [u8]>{
     match name{"message"=>Some(MESSAGE),"mention"=>Some(MENTION),"sign-on"=>Some(SIGN_ON),"sign-off"=>Some(SIGN_OFF),_=>None}
 }
 fn cache_path(name:&str)->Option<PathBuf>{
-    let home=std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).filter(|path|path.is_absolute())
-        .or_else(||std::env::var_os("HOME").map(PathBuf::from).filter(|path|path.is_absolute()).map(|path|path.join(".cache")))?;
-    Some(home.join("shadow-messenger/sounds").join(format!("{name}.wav")))
+    Some(crate::platform::cache_dir()?.join("sounds").join(format!("{name}.wav")))
 }
 fn prepare(name:&str)->Option<PathBuf>{
     let data=bytes(name)?;let path=cache_path(name)?;
@@ -53,6 +51,7 @@ fn play_external_with(path:&Path,players:&[(&str,Vec<String>)])->bool{
     }
     false
 }
+#[cfg(not(windows))]
 fn play_external(path:&Path)->bool{
     let volume=((0.90*65536.0) as u32).to_string();
     play_external_with(path,&[
@@ -61,7 +60,15 @@ fn play_external(path:&Path)->bool{
     ])
 }
 
-#[cfg(test)]
+#[cfg(windows)]
+fn play_external(path:&Path)->bool{
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Media::Audio::{PlaySoundW,SND_FILENAME,SND_SYNC,SND_NODEFAULT};
+    let wide:Vec<u16>=path.as_os_str().encode_wide().chain(Some(0)).collect();
+    unsafe { PlaySoundW(wide.as_ptr(),std::ptr::null_mut(),SND_FILENAME|SND_SYNC|SND_NODEFAULT)!=0 }
+}
+
+#[cfg(all(test,unix))]
 mod tests{
     use super::*;
 

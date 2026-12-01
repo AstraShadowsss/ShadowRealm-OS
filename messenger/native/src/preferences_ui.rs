@@ -129,10 +129,24 @@ impl Preferences {
         add_page(&stack,&general,"general");
 
         let (appearance_page,appearance_content)=page("Appearance");
+        #[cfg(not(windows))] {
         let theme=gtk::Label::new(Some(&format!("Following ShadowRealm-OS: {}",appearance::current_label())));theme.set_xalign(0.0);theme.set_wrap(true);appearance_content.append(&theme);
         let note=gtk::Label::new(Some("Shadow Messenger uses the active desktop palette for windows, navigation, message bubbles and dialogs. Change the theme in Settings → Appearance; the messenger updates without a restart."));note.set_wrap(true);note.set_xalign(0.0);note.add_css_class("messenger-muted");appearance_content.append(&note);
         let reload=gtk::Button::with_label("Reload theme");let theme_copy=theme.clone();reload.connect_clicked(move|_|{appearance::refresh_now();theme_copy.set_text(&format!("Following ShadowRealm-OS: {}",appearance::current_label()));});
         reload.set_halign(gtk::Align::Start);appearance_content.append(&reload);
+        }
+        #[cfg(windows)] {
+            let options=appearance::theme_names();let labels:Vec<&str>=options.iter().map(|(_,label)|label.as_str()).collect();
+            let selector=gtk::DropDown::from_strings(&labels);
+            let selected=crate::settings::get_string("theme").unwrap_or_else(||"neon".into());
+            selector.set_selected(options.iter().position(|(id,_)|id==&selected).unwrap_or(0) as u32);
+            let status_copy=status.clone();selector.connect_selected_notify(move|selector|{
+                if let Some((id,_))=options.get(selector.selected() as usize){
+                    match crate::settings::set_string("theme",id){Ok(())=>{appearance::refresh_now();status_copy.set_text("Theme saved.");},Err(error)=>status_copy.set_text(&error)}
+                }
+            });
+            appearance_content.append(&gtk::Label::new(Some("Theme")));appearance_content.append(&selector);
+        }
         add_page(&stack,&appearance_page,"appearance");
 
         let (notifications,notifications_content)=page("Notifications");

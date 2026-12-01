@@ -1,4 +1,6 @@
 #![recursion_limit = "256"]
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+mod platform;
 mod window_bounds;
 mod matrix;
 mod vault;
@@ -27,6 +29,7 @@ use shadow_messenger_core::{Buddy,Connection,Presence};
 use worker::{Command,Event};
 
 fn main() -> glib::ExitCode {
+    platform::init_runtime();
     let app=gtk::Application::builder().application_id("org.shadowrealm_os.Messenger").build();
     app.connect_activate(build);
     app.run()
@@ -157,6 +160,7 @@ fn about(parent:&gtk::Window){
 
 fn build(app:&gtk::Application){
     // GTK is initialized by GtkApplication::run before activation.
+    platform::configure_icons();
     gtk::Window::set_default_icon_name("shadow-messenger-app");
     if let Some(window)=app.windows().into_iter().find(|window|window.widget_name().as_str()=="shadow-messenger-main"){window.present();return;}
     if let Some(display)=gtk::gdk::Display::default(){let css=gtk::CssProvider::new();css.load_from_data(include_str!("style.css"));gtk::style_context_add_provider_for_display(&display,&css,gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);}

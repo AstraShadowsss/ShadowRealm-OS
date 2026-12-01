@@ -2,9 +2,7 @@
 use std::{fs,path::PathBuf};
 
 fn config_dir()->Option<PathBuf>{
-    std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|path|path.is_absolute())
-        .or_else(||std::env::var_os("HOME").map(PathBuf::from).filter(|path|path.is_absolute()).map(|path|path.join(".config")))
-        .map(|path|path.join("shadow-messenger"))
+    crate::platform::config_dir()
 }
 fn path()->Option<PathBuf>{config_dir().map(|directory|directory.join("preferences.json"))}
 fn read()->serde_json::Map<String,serde_json::Value>{
