@@ -39,7 +39,7 @@ shutil.copy2(repo/'messenger/native/Cargo.lock',notices/'Cargo.lock')
 modes=json.loads((repo/'components/icon-studio/engine/palettes.json').read_text(encoding='utf-8'))
 for name,mode in modes.items():
  mode['label']=name.replace('-',' ').title();mode['light']=sum(int(mode['background'][i:i+2],16) for i in (1,3,5))>500
-(root/'share/messenger').mkdir(parents=True,exist_ok=True);(root/'share/messenger/appearance-modes.json').write_text(json.dumps(modes,indent=2),encoding='utf-8')
+(root/'share/messenger').mkdir(parents=True,exist_ok=True);shutil.copy2(repo/'messenger/windows/window-controls.css',root/'share/messenger/window-controls.css');(root/'share/messenger/appearance-modes.json').write_text(json.dumps(modes,indent=2),encoding='utf-8')
 shutil.copy2(repo/'messenger/windows/README.md',root/'README.md')
 files=sorted(f for f in root.rglob('*') if f.is_file());(root/'SHA256SUMS').write_text(''.join(hashlib.file_digest(f.open('rb'),'sha256').hexdigest()+'  '+f.relative_to(root).as_posix()+'\n' for f in files),encoding='utf-8')
 archive=root.with_suffix('.zip')

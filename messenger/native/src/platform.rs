@@ -58,6 +58,11 @@ pub fn init_runtime(){}
 pub fn configure_icons(){
     if let (Some(root),Some(display))=(bundle_dir(),gtk::gdk::Display::default()){
         gtk::IconTheme::for_display(&display).add_search_path(root.join("share/icons"));
+        let style=root.join("share/messenger/window-controls.css");
+        if style.is_file(){
+            let provider=gtk::CssProvider::new();provider.load_from_path(style);
+            gtk::style_context_add_provider_for_display(&display,&provider,gtk::STYLE_PROVIDER_PRIORITY_APPLICATION+2);
+        }
     }
 }
 #[cfg(not(windows))]
