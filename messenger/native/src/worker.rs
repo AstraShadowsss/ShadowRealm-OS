@@ -34,6 +34,8 @@ pub enum Command {
     VerificationTick(String),
     ConfirmVerification(String),
     CancelVerification(String),
+    #[cfg(test)]
+    InspectClient(Sender<matrix_sdk::Client>),
     Logout,
 }
 pub enum Event {
@@ -295,6 +297,11 @@ pub fn start()->(Sender<Command>,Receiver<Event>){
                             flow.cancel().await?;let _=events.send(Event::Verification{flow_id:id,state:crate::verification::State::Cancelled}).await;
                             for task in verification_tasks.drain(..){task.abort();}
                         }
+                        #[cfg(test)]
+                        Command::InspectClient(reply)=>{
+                            if std::env::var("SHADOW_MESSENGER_ISOLATED_KEYRING_TEST").as_deref()!=Ok("1"){return Err("Client inspection is restricted to isolated tests.".into());}
+                            reply.send(session.as_ref().ok_or("Sign in first.")?.client().clone()).await.map_err(|_|"The isolated test receiver closed.")?;
+                        }
                         Command::Logout=>{
                             if let Some(account)=session.as_ref(){account.logout().await?;}
                             if let Some(task)=forward.take(){task.abort();}if let Some(task)=typing_forward.take(){task.abort();}if let Some(task)=sync_task.take(){task.abort();}for task in verification_tasks.drain(..){task.abort();}verification=None;timeline=None;session=None;status=(Presence::Online,String::new());let _=events.send(Event::SignedOut).await;
@@ -358,4 +365,91 @@ fn start_sync(account:Session,events:Sender<Event>,commands:Sender<Command>)->to
 
 fn observe_request(flow:&crate::verification::VerificationFlow,commands:Sender<Command>)->tokio::task::JoinHandle<()>{
     let request=flow.request_handle();let id=flow.flow_id().to_owned();tokio::spawn(async move{use futures_util::StreamExt;let mut changes=Box::pin(request.changes());while changes.next().await.is_some(){if commands.send(Command::VerificationTick(id.clone())).await.is_err(){break;}}})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::verification::{State,VerificationFlow};
+    use std::time::Duration;
+
+    struct Cleanup {commands:Sender<Command>,events:Receiver<Event>}
+    impl Drop for Cleanup {fn drop(&mut self){self.commands.close();self.events.close();}}
+
+    async fn state_for(events:&Receiver<Event>,id:&str)->State{
+        loop{match events.recv().await.unwrap(){
+            Event::Verification{flow_id,state} if flow_id==id=>return state,
+            Event::Error(message)=>panic!("Worker verification error: {message}"),
+            _=>{}
+        }}
+    }
+
+    #[tokio::test(flavor="multi_thread",worker_threads=2)]
+    #[ignore = "requires the isolated TLS Matrix fixture and disposable credential namespace"]
+    async fn incoming_verification_routes_through_account_worker(){
+        assert_eq!(std::env::var("SHADOW_MESSENGER_ISOLATED_KEYRING_TEST").as_deref(),Ok("1"));
+        assert!(std::env::var("SHADOW_MESSENGER_TEST_NAMESPACE").unwrap().starts_with("acceptance-"));
+        tokio::time::timeout(Duration::from_secs(120),async{
+            let fixture:serde_json::Value=serde_json::from_slice(&std::fs::read(std::env::var("SHADOW_MESSENGER_MATRIX_FIXTURE").unwrap()).unwrap()).unwrap();
+            let server=fixture["server"].as_str().unwrap();let username=fixture["username"].as_str().unwrap();let password=fixture["password"].as_str().unwrap();
+            let (commands,events)=start();let _cleanup=Cleanup{commands:commands.clone(),events:events.clone()};
+            commands.send(Command::Login{server:server.into(),username:username.into(),password:Zeroizing::new(password.into())}).await.unwrap();
+            loop{match events.recv().await.unwrap(){Event::Connected{..}=>break,Event::Error(message)=>panic!("Worker login failed: {message}"),_=>{}}}
+            let (client_tx,client_rx)=async_channel::bounded(1);commands.send(Command::InspectClient(client_tx)).await.unwrap();
+            let worker=client_rx.recv().await.unwrap();
+            let peer=crate::persistence::client_builder(server).unwrap().build().await.unwrap();
+            peer.matrix_auth().login_username(username,password).send().await.unwrap();
+            peer.sync_once(matrix_sdk::config::SyncSettings::default()).await.unwrap();
+            let syncing=peer.clone();let peer_sync=tokio::spawn(async move{syncing.sync(matrix_sdk::config::SyncSettings::default().timeout(Duration::from_secs(1))).await});
+            let _=peer.encryption().request_user_identity(worker.user_id().unwrap()).await.unwrap();
+            loop{
+                if peer.encryption().get_device(worker.user_id().unwrap(),worker.device_id().unwrap()).await.unwrap().is_some(){break;}
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            eprintln!("incoming worker stage: devices available");
+
+            let mut cancelled=VerificationFlow::request(&peer,worker.user_id().unwrap(),worker.device_id().unwrap()).await.unwrap();
+            let cancel_id=cancelled.flow_id().to_owned();
+            assert!(matches!(state_for(&events,&cancel_id).await,State::Requested{..}));
+            assert!(cancelled.confirm_match().await.is_err());
+            commands.send(Command::CancelVerification(cancel_id.clone())).await.unwrap();
+            assert!(state_for(&events,&cancel_id).await==State::Cancelled);
+            while cancelled.refresh().await.unwrap()!=State::Cancelled{tokio::time::sleep(Duration::from_millis(50)).await;}
+            assert!(!peer.encryption().get_device(worker.user_id().unwrap(),worker.device_id().unwrap()).await.unwrap().unwrap().is_verified());
+            eprintln!("incoming worker stage: cancellation without trust");
+
+            let mut outgoing=VerificationFlow::request(&peer,worker.user_id().unwrap(),worker.device_id().unwrap()).await.unwrap();
+            let id=outgoing.flow_id().to_owned();
+            assert!(matches!(state_for(&events,&id).await,State::Requested{..}));
+            commands.send(Command::AcceptVerification(id.clone())).await.unwrap();
+            eprintln!("incoming worker stage: request accepted");
+            let mut started=false;let mut worker_numbers=None;let mut tick=tokio::time::interval(Duration::from_millis(50));
+            loop{
+                tokio::select!{
+                    event=events.recv()=>match event.unwrap(){
+                        Event::Verification{flow_id,state:State::Compare(numbers)} if flow_id==id=>worker_numbers=Some(numbers),
+                        Event::Verification{flow_id,state:State::Cancelled} if flow_id==id=>panic!("Incoming worker flow was cancelled unexpectedly"),
+                        Event::Error(message)=>panic!("Incoming worker error: {message}"),
+                        _=>{}
+                    },
+                    _=tick.tick()=>{
+                        let state=outgoing.refresh().await.unwrap();
+                        if state==State::Ready&&!started{outgoing.start_numbers().await.unwrap();started=true;}
+                        if let State::Compare(numbers)=state{if let Some(worker_numbers)=worker_numbers{assert_eq!(numbers,worker_numbers);break;}}
+                    }
+                }
+            }
+            eprintln!("incoming worker stage: matching comparison numbers");
+            commands.send(Command::ConfirmVerification(id.clone())).await.unwrap();outgoing.confirm_match().await.unwrap();
+            loop{if state_for(&events,&id).await==State::Verified{break;}}
+            while outgoing.refresh().await.unwrap()!=State::Verified{tokio::time::sleep(Duration::from_millis(50)).await;}
+            assert!(worker.encryption().get_device(peer.user_id().unwrap(),peer.device_id().unwrap()).await.unwrap().unwrap().is_verified());
+            assert!(peer.encryption().get_device(worker.user_id().unwrap(),worker.device_id().unwrap()).await.unwrap().unwrap().is_verified());
+            eprintln!("incoming worker stage: both devices verified");
+            commands.send(Command::Logout).await.unwrap();
+            loop{match events.recv().await.unwrap(){Event::SignedOut=>break,Event::Error(message)=>panic!("Worker sign-out failed: {message}"),_=>{}}}
+            peer_sync.abort();peer.logout().await.unwrap();
+            eprintln!("incoming worker stage: signed out");
+        }).await.expect("Incoming account-worker verification exceeded its time limit");
+    }
 }

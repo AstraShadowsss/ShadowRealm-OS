@@ -24,6 +24,7 @@ CASES = [
     "conversations::tests::encrypted_creation_and_invitation_accept_decline",
     "persistence::encrypted_message_integration::encrypted_message_reaches_sdk_timeline",
     "persistence::device_verification_integration::matching_numbers_verify_the_other_device",
+    "worker::tests::incoming_verification_routes_through_account_worker",
     "persistence::recovery_integration::recovery_key_restores_cross_signing_on_a_new_device",
 ]
 parser = argparse.ArgumentParser()
@@ -35,6 +36,10 @@ parser.add_argument("--output", type=Path, required=True)
 args = parser.parse_args()
 if os.name != "nt":
     raise SystemExit("This runner verifies the Windows executable on Windows.")
+if not args.binary.is_file():
+    raise SystemExit("Select the compiled messenger-tests.exe file.")
+if not (args.runtime / "Shadow Messenger.exe").is_file():
+    raise SystemExit("Select the runtime folder containing Shadow Messenger.exe, not the ZIP's outer directory.")
 account = json.loads(args.fixture.read_text())
 if account.get("server") != "https://localhost:18448":
     raise SystemExit("Only the disposable localhost fixture is allowed.")
