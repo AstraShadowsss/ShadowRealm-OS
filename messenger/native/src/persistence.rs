@@ -278,6 +278,15 @@ mod encrypted_message_integration {
             assert!(matches!(&attachment.source,matrix_sdk::ruma::events::room::MediaSource::Encrypted(_)));
             crate::timeline::download_attachment(&bob,attachment.source.clone(),downloaded.to_str().unwrap()).await.unwrap();
             assert_eq!(fs::read(&downloaded).unwrap(),payload);
+            #[cfg(unix)] {use std::os::unix::fs::PermissionsExt;assert_eq!(fs::metadata(&downloaded).unwrap().permissions().mode()&0o777,0o600);}
+            if let matrix_sdk::ruma::events::room::MediaSource::Encrypted(file)=&attachment.source{
+                let mut value=serde_json::to_value(file.as_ref()).unwrap();
+                value["hashes"]["sha256"]=serde_json::Value::String("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".into());
+                let corrupt=matrix_sdk::ruma::events::room::MediaSource::Encrypted(Box::new(serde_json::from_value(value).unwrap()));
+                let rejected=temp.join("must-not-exist.txt");
+                assert!(crate::timeline::download_attachment(&bob,corrupt,rejected.to_str().unwrap()).await.is_err());
+                assert!(!rejected.exists(),"Unverified decrypted data must never reach the destination");
+            }
             assert!(crate::timeline::download_attachment(&bob,attachment.source,downloaded.to_str().unwrap()).await.is_err(),"Existing files must not be overwritten");
             assert_eq!(fs::read(&downloaded).unwrap(),payload);
             let oversized=temp.join("too-large.bin");fs::File::create(&oversized).unwrap().set_len((crate::timeline::MAX_ATTACHMENT_BYTES+1) as u64).unwrap();

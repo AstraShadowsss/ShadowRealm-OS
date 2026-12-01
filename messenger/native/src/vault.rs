@@ -51,7 +51,7 @@ mod tests {
     #[ignore = "requires a separate disposable Secret Service session"]
     fn secret_service_round_trip(){
         assert_eq!(std::env::var("SHADOW_MESSENGER_ISOLATED_KEYRING_TEST").as_deref(),Ok("1"));
-        let vault=Vault{entry:Entry::new(SERVICE,"storage-regression").unwrap(), #[cfg(windows)] account:"storage-regression".into()};
+        let vault=Vault::primary_account().unwrap();
         assert!(vault.load().unwrap().is_none());
         vault.save("non-sensitive test session payload").unwrap();
         assert_eq!(vault.load().unwrap().unwrap().as_str(),"non-sensitive test session payload");
@@ -62,6 +62,14 @@ mod tests {
 #[cfg(all(test,windows))]
 mod windows_tests{
     use super::*;
+    #[test]
+    #[ignore = "removes only an explicitly isolated acceptance-test credential"]
+    fn cleanup_isolated_account(){
+        assert_eq!(std::env::var("SHADOW_MESSENGER_ISOLATED_KEYRING_TEST").as_deref(),Ok("1"));
+        let namespace=std::env::var("SHADOW_MESSENGER_TEST_NAMESPACE").unwrap();
+        assert!(namespace.starts_with("acceptance-")&&namespace.len()<=80&&namespace.chars().all(|c|c.is_ascii_alphanumeric()||c=='-'));
+        let vault=Vault::primary_account().unwrap();vault.remove().unwrap();assert!(vault.load().unwrap().is_none());
+    }
     #[test]
     fn windows_credential_store_round_trip(){
         let name=format!("windows-port-test-{}",std::process::id());

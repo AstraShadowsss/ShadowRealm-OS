@@ -117,6 +117,7 @@ impl RoomTimeline {
         if !self.encrypted().await?&&!allow_unencrypted{return Err("This room is not encrypted. Explicit permission is required before sending.".into());}
         use tokio::io::AsyncReadExt;
         let path=std::path::Path::new(path);
+        if !tokio::fs::metadata(path).await.map_err(|_|"The selected file could not be checked.")?.is_file(){return Err("Choose a regular file.".into());}
         let file=tokio::fs::File::open(path).await.map_err(|_|"The selected file could not be opened.")?;
         if !file.metadata().await.map_err(|_|"The selected file could not be checked.")?.is_file(){return Err("Choose a regular file.".into());}
         let mut data=Vec::new();file.take((MAX_ATTACHMENT_BYTES+1) as u64).read_to_end(&mut data).await.map_err(|_|"The selected file could not be read.")?;
@@ -146,6 +147,7 @@ pub async fn download_attachment(client:&Client,source:matrix_sdk::ruma::events:
     let http=builder.build().map_err(|_|"Could not prepare a secure download.")?;
     let mut response=http.get(url).bearer_auth(client.access_token().ok_or("Sign in before downloading an attachment.")?).send().await
         .map_err(|_|"The attachment download could not start.")?.error_for_status().map_err(|_|"The homeserver rejected this attachment download.")?;
+    if !response.status().is_success(){return Err("The homeserver redirected this download. No file was saved.".into());}
     if response.content_length().is_some_and(|size|size>MAX_ATTACHMENT_BYTES as u64){return Err("This attachment exceeds the 25 MiB download limit.".into());}
     let mut bytes=Vec::new();
     while let Some(chunk)=response.chunk().await.map_err(|_|"The attachment download was interrupted.")?{
@@ -163,7 +165,9 @@ pub async fn download_attachment(client:&Client,source:matrix_sdk::ruma::events:
         }
     };
     use tokio::io::AsyncWriteExt;
-    let mut file=tokio::fs::OpenOptions::new().write(true).create_new(true).open(path).await.map_err(|_|"Could not create the saved file. Choose a new filename; existing files are never overwritten.")?;
+    let mut options=tokio::fs::OpenOptions::new();options.write(true).create_new(true);
+    #[cfg(unix)] options.mode(0o600);
+    let mut file=options.open(path).await.map_err(|_|"Could not create the saved file. Choose a new filename; existing files are never overwritten.")?;
     if file.write_all(&bytes).await.is_err()||file.flush().await.is_err(){drop(file);let _=tokio::fs::remove_file(path).await;return Err("The attachment could not be saved completely. Check available disk space.".into());}
     Ok(())
 }

@@ -2,9 +2,9 @@
 
 Run `cargo test --release --locked --manifest-path messenger/native/Cargo.toml` in the Windows UCRT64 build environment.
 
-The native runtime tests cover XML-safe notification text, callback routing to the main application, and forwarding a second launch to the first instance through a Windows event. Test instance names are separate from the interactive application. Credential-store tests use disposable entries, including sessions larger than one Windows credential.
+The native runtime tests cover XML-safe and bounded notification text, callback routing to the main application, rejection of stale-session callbacks, and forwarding a second launch to the first instance through a Windows event. Test instance names are separate from the interactive application. Credential-store tests use disposable entries, including sessions larger than one Windows credential.
 
-The callback test invokes the Windows event handler directly. It does not prove that the Windows shell displayed a notification or delivered a real click. Check that separately on the installed build: send a test notification, click it and confirm Messenger returns to the foreground; then check a message notification opens its conversation. Notifications are available while Messenger is running. There is no background push service after the application exits.
+The callback test invokes the Windows event handler directly. It does not prove that the Windows shell displayed a notification or delivered a real click. Check that separately on the installed build: send a test notification, click it and confirm Messenger returns to the foreground; then check a message notification opens its conversation. Sign out and confirm that Messenger alerts are removed from Notification Center. Clearing is restricted to Messenger's own application ID; unrelated alerts stay in place. Notifications are available while Messenger is running. There is no background push service after the application exits.
 
 Launch the executable twice and confirm that only one process and one account store remain active. Check both a normal and minimized first window.
 
@@ -20,4 +20,8 @@ The Windows CI workflow exports `messenger-tests.exe` separately from the user a
 python messenger/windows/tests/run-matrix-tests.py --binary C:/private/messenger-tests.exe --runtime 'C:/path/to/Shadow Messenger Windows Preview' --fixture C:/private/fixture.json --ca C:/private/ca.pem --output C:/private/results
 ```
 
-Use the fixture's generated `accounts.json` and CA certificate file for those arguments. The runner refuses non-local fixture servers, isolates `LOCALAPPDATA` and uses a unique test credential namespace for each test. It checks login/restore/sign-out, registration, encrypted conversations/invitations, SDK message decryption, device verification and recovery. Read the generated result file before describing a run as passed; ignored tests in an ordinary build are not acceptance results.
+Use the fixture's generated `accounts.json` and CA certificate file for those arguments. The runner refuses non-local fixture servers, isolates `LOCALAPPDATA` and uses a unique test credential namespace for each test. It provisions a fresh recovery account for each suite and removes isolated credentials after each case, including failures. Keep the generated result directory private: its fixture file contains disposable passwords.
+
+The suite checks all factory palette styles, login/restore/sign-out, registration, encrypted conversations/invitations, SDK message decryption, encrypted attachment round trips, device verification and recovery. Attachment checks include identical downloaded bytes, rejection of files over 25 MiB, refusal to overwrite existing files, and rejection of a corrupt encryption hash without creating a destination file. Unix runs additionally require mode 0600 on saved decrypted attachments.
+
+Read the generated result file before describing a run as passed; ignored tests in an ordinary build are not acceptance results. Every selected case must report one actual passing test. Older test executables without the cleanup helper record a null cleanup result rather than claiming that cleanup ran.

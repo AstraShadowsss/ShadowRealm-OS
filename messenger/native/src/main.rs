@@ -479,6 +479,8 @@ fn build(app:&gtk::Application){
                 Event::RoomSecurity{room_id,encrypted}=>{if let Some(view)=chat_ui_state.borrow().as_ref(){view.security(&room_id,encrypted);}}
                 Event::Queued{room_id,body}=>{if let Some(view)=chat_ui_state.borrow().as_ref(){view.queued(&room_id,&body);}}
                 Event::SignedOut=>{
+                    #[cfg(windows)]
+                    windows_runtime::withdraw_all();
                     let was_signed_in=signed_in_ui.replace(false);
                     if was_signed_in&&settings::get("presence_sounds",true){sound::play("sign-off");}
                     stack_ui.set_visible_child_name("login");login_ui.status.set_text("No account connected. Sign in to continue.");

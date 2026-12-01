@@ -1,5 +1,5 @@
 //! Windows notification activation and per-user, per-session instance ownership.
-use std::{collections::HashMap, hash::{Hash, Hasher}, sync::{atomic::{AtomicBool,Ordering},Arc,OnceLock,mpsc},thread};
+use std::{collections::HashMap, hash::{Hash, Hasher}, sync::{atomic::{AtomicBool,AtomicU64,Ordering},Arc,OnceLock,mpsc},thread};
 use windows::{core::{HSTRING,IInspectable},Data::Xml::Dom::XmlDocument,Foundation::TypedEventHandler,UI::Notifications::{ToastNotification,ToastNotificationManager},Win32::System::WinRT::{RoInitialize,RoUninitialize,RO_INIT_MULTITHREADED}};
 use windows_sys::Win32::{Foundation::{CloseHandle,GetLastError,HANDLE,ERROR_ALREADY_EXISTS,WAIT_OBJECT_0,WAIT_TIMEOUT},System::{Threading::{CreateEventW,CreateMutexW,SetEvent,WaitForSingleObject},Registry::{RegCloseKey,RegCreateKeyExW,RegSetValueExW,HKEY_CURRENT_USER,KEY_SET_VALUE,REG_OPTION_NON_VOLATILE,REG_SZ}}};
 
@@ -48,9 +48,20 @@ impl Drop for InstanceGuard{
     }
 }
 
-struct Notice{room:String,title:String,body:String}
-enum NoticeCommand{Show(Notice),Withdraw(String)}
+struct Notice{room:String,title:String,body:String,generation:u64}
+enum NoticeCommand{Show(Notice),Withdraw(String),Clear}
 static NOTICES:OnceLock<mpsc::SyncSender<NoticeCommand>>=OnceLock::new();
+static NOTICE_GENERATION:AtomicU64=AtomicU64::new(0);
+static CLEAR_REQUESTED:AtomicBool=AtomicBool::new(false);
+fn limited_text(value:&str,count:usize)->String{value.chars().take(count).collect()}
+fn clear_notices(active:&mut HashMap<String,ToastNotification>){
+    if let Ok(notifier)=ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(APP_ID)){
+        for (_,toast) in active.drain(){let _=notifier.Hide(&toast);}
+    }else{active.clear();}
+    if let Ok(history)=ToastNotificationManager::History(){
+        if history.ClearWithId(&HSTRING::from(APP_ID)).is_err(){eprintln!("Windows could not clear Messenger notification history.");}
+    }
+}
 fn register_identity()->Result<(),String>{
     unsafe{
         let mut key=std::ptr::null_mut();
@@ -72,8 +83,9 @@ fn register_identity()->Result<(),String>{
 fn xml_text(value:&str)->String{
     value.chars().filter(|ch|matches!(ch,'\t'|'\n'|'\r'|'\u{20}'..='\u{D7FF}'|'\u{E000}'..='\u{FFFD}'|'\u{10000}'..='\u{10FFFF}')).flat_map(|ch|match ch{'&'=>"&amp;".chars().collect::<Vec<_>>(),'<'=>"&lt;".chars().collect(),'>'=>"&gt;".chars().collect(),'"'=>"&quot;".chars().collect(),'\''=>"&apos;".chars().collect(),_=>vec![ch]}).collect()
 }
-fn activation_handler(room:String,tx:async_channel::Sender<Activation>)->TypedEventHandler<ToastNotification,IInspectable>{
+fn activation_handler(room:String,generation:u64,tx:async_channel::Sender<Activation>)->TypedEventHandler<ToastNotification,IInspectable>{
     TypedEventHandler::new(move|_,_|{
+        if generation!=NOTICE_GENERATION.load(Ordering::Acquire){return Ok(());}
         let activation=if room=="test"{Activation::Present}else{Activation::Room(room.clone())};
         let _=tx.try_send(activation);Ok(())
     })
@@ -82,7 +94,7 @@ fn show_notice(notice:Notice,sender:&async_channel::Sender<Activation>,active:&m
     let xml=XmlDocument::new()?;
     xml.LoadXml(&HSTRING::from(format!("<toast><visual><binding template=\"ToastGeneric\"><text>{}</text><text>{}</text></binding></visual><audio silent=\"true\"/></toast>",xml_text(&notice.title),xml_text(&notice.body))))?;
     let toast=ToastNotification::CreateToastNotification(&xml)?;
-    toast.Activated(&activation_handler(notice.room.clone(),sender.clone()))?;
+    toast.Activated(&activation_handler(notice.room.clone(),notice.generation,sender.clone()))?;
     let notifier=ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(APP_ID))?;
     // Keep at most one toast per room and bound retained callback objects.
     if let Some(previous)=active.remove(&notice.room){let _=notifier.Hide(&previous);}
@@ -96,8 +108,11 @@ pub fn start_notifications(sender:async_channel::Sender<Activation>){
         unsafe{if RoInitialize(RO_INIT_MULTITHREADED).is_err(){eprintln!("Windows notification runtime is unavailable.");return;}}
         if register_identity().is_ok(){
             let mut active=HashMap::new();
-            while let Ok(command)=rx.recv(){match command{
-                NoticeCommand::Show(notice)=>{if show_notice(notice,&sender,&mut active).is_err(){eprintln!("Windows could not display a Messenger notification.");}},
+            while let Ok(command)=rx.recv(){
+                if CLEAR_REQUESTED.swap(false,Ordering::AcqRel){clear_notices(&mut active);}
+                match command{
+                NoticeCommand::Show(notice)=>{if notice.generation!=NOTICE_GENERATION.load(Ordering::Acquire){continue;}if show_notice(notice,&sender,&mut active).is_err(){eprintln!("Windows could not display a Messenger notification.");}},
+                NoticeCommand::Clear=>{},
                 NoticeCommand::Withdraw(room)=>{if let Some(toast)=active.remove(&room){if let Ok(notifier)=ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(APP_ID)){let _=notifier.Hide(&toast);}}}
             }}
         }else{eprintln!("Messenger could not register its Windows notification identity.");}
@@ -105,10 +120,17 @@ pub fn start_notifications(sender:async_channel::Sender<Activation>){
     });
 }
 pub fn notify(room:&str,title:&str,body:&str){
-    if let Some(sender)=NOTICES.get(){let _=sender.try_send(NoticeCommand::Show(Notice{room:room.to_owned(),title:title.to_owned(),body:body.to_owned()})).map_err(|_|eprintln!("Messenger notification could not be queued."));}
+    if let Some(sender)=NOTICES.get(){let _=sender.try_send(NoticeCommand::Show(Notice{room:room.to_owned(),title:limited_text(title,120),body:limited_text(body,320),generation:NOTICE_GENERATION.load(Ordering::Acquire)})).map_err(|_|eprintln!("Messenger notification could not be queued."));}
 }
 
 pub fn withdraw(room:&str){if let Some(sender)=NOTICES.get(){let _=sender.try_send(NoticeCommand::Withdraw(room.to_owned()));}}
+
+pub fn withdraw_all(){
+    NOTICE_GENERATION.fetch_add(1,Ordering::AcqRel);
+    CLEAR_REQUESTED.store(true,Ordering::Release);
+    // A full queue already guarantees the worker wakes and observes the clear flag.
+    if let Some(sender)=NOTICES.get(){let _=sender.try_send(NoticeCommand::Clear);}
+}
 
 #[cfg(test)]
 mod tests{
@@ -119,10 +141,22 @@ mod tests{
     }
     #[test]fn toast_activation_routes_without_accessing_gtk_from_callback_thread(){
         let(tx,rx)=async_channel::bounded(4);
-        activation_handler("!room:example.test".into(),tx.clone()).Invoke(None,None).unwrap();
+        activation_handler("!room:example.test".into(),NOTICE_GENERATION.load(Ordering::Acquire),tx.clone()).Invoke(None,None).unwrap();
         assert_eq!(rx.try_recv().unwrap(),Activation::Room("!room:example.test".into()));
-        activation_handler("test".into(),tx).Invoke(None,None).unwrap();
+        activation_handler("test".into(),NOTICE_GENERATION.load(Ordering::Acquire),tx).Invoke(None,None).unwrap();
         assert_eq!(rx.try_recv().unwrap(),Activation::Present);
+    }
+    #[test]fn notification_text_limits_are_unicode_safe(){
+        let text="\u{1F6E1}".repeat(500);
+        assert_eq!(limited_text(&text,120).chars().count(),120);
+        assert_eq!(limited_text(&text,320).chars().count(),320);
+        assert_eq!(limited_text("short",120),"short");
+    }
+    #[test]fn stale_notification_callback_is_ignored(){
+        let(tx,rx)=async_channel::bounded(4);
+        let stale=NOTICE_GENERATION.load(Ordering::Acquire).wrapping_sub(1);
+        activation_handler("!old:example.test".into(),stale,tx).Invoke(None,None).unwrap();
+        assert!(rx.try_recv().is_err());
     }
     #[test]fn second_instance_forwards_to_first(){
         let(tx,rx)=async_channel::bounded(4);
