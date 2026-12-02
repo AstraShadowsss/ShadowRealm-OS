@@ -25,6 +25,12 @@ Read the installation and validation guides before changing disks. This is a pub
 
 [Updates & Packages](https://shadowrealm-os.sourceforge.io/apt/) - browse the signed component and game packages.
 
+## Apps for Windows and Android
+
+[Shadow Messenger downloads and setup](https://astrashadowsss.github.io/ShadowRealm-OS/docs/messenger-downloads.html) · [Shadow Games for Windows](https://astrashadowsss.github.io/ShadowRealm-OS/docs/shadow-games-windows.html) · [Shadow Games for Android](https://astrashadowsss.github.io/ShadowRealm-OS/docs/shadow-games-android.html)
+
+Windows Messenger and the nine-game collection are portable downloads with their runtimes included. Messenger also has a native Android beta. App downloads, screenshots, license information and signed checksums are available on their linked release pages.
+
 ## Try or install
 
 Verify the ISO against SHA256SUMS before writing a USB drive or attaching it in VirtualBox. Boot the ISO to try the live desktop; open Install ShadowRealm-OS to install. Back up your files before changing disk partitions. The live account is user, password live. Installed users choose their own account password and, if enabled, a separate disk-encryption passphrase.
