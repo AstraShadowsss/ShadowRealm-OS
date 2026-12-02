@@ -9,5 +9,9 @@
     "module": "org.rustls:rustls-platform-verifier:0.2.0",
     "maven_archive_commit": "1aa691352a5e0c215210dfc9a3c2f2078639dc91"
   },
-  "notice_status": "Top-level license texts are included. Complete transitive Rust dependency notices remain required before public release."
+  "notice_status": "Bundled dependency-notices.zip contains native SDK and Rust standard-library lockfile notices, Java dependency metadata and source archive hashes.",
+  "native_rust_toolchain": {
+    "version": "1.100.0",
+    "commit": "0ef1bc386059596dada8fb65b50425aab2ea637a"
+  }
 }

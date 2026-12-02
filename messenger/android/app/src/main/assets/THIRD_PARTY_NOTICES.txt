@@ -1,12 +1,9 @@
 Shadow Messenger application code: MIT (LICENSE.txt).
 Matrix Rust SDK Android bindings 26.11.17: Apache-2.0.
-https://github.com/matrix-org/matrix-rust-components-kotlin
-https://github.com/matrix-org/matrix-rust-sdk
-Kotlin standard library and coroutines: Apache-2.0.
-AndroidX annotations: Apache-2.0.
-JNA 5.18.1: Apache-2.0 OR LGPL-2.1-or-later.
+Kotlin, coroutines and AndroidX: Apache-2.0.
+JNA 5.18.1: distributed under its Apache-2.0 option.
+Rustls Android platform verifier: MIT OR Apache-2.0.
 
-Full transitive native dependency notices and corresponding-source inventory remain required before public distribution. This APK is a private development preview.
-
-Rustls platform verifier Android support 0.2.0: MIT OR Apache-2.0.
-https://github.com/rustls/rustls-platform-verifier
+Dependency notices, attribution, exact source revisions and source archive hashes are included in dependency-notices.zip. The same notices and corresponding source downloads are available with the Android release:
+https://github.com/AstraShadowsss/ShadowRealm-OS/releases/tag/messenger-android-v0.1.0-beta1
+Bundled dependencies retain their upstream licenses.

@@ -9,8 +9,8 @@ android {
         buildConfigField("boolean", "QA_FIXTURE", "false")
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0-preview"
+        versionCode = 2
+        versionName = "0.1.0-beta1"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -33,6 +33,9 @@ dependencies {
 // A disposable test CA is included only when this private build property is supplied.
 val qaCertificate = providers.gradleProperty("qaCertificate").orNull
 if (qaCertificate != null) {
+    require(gradle.startParameter.taskNames.none { it.contains("release", ignoreCase = true) }) {
+        "A QA trust anchor must never be included in a release build."
+    }
     android.defaultConfig.buildConfigField("boolean", "QA_FIXTURE", "true")
     val qaResources = layout.buildDirectory.dir("generated/qa-res")
     android.sourceSets.getByName("debug").res.srcDir(qaResources)

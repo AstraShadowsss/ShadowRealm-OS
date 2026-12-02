@@ -1,12 +1,12 @@
 # Shadow Messenger for Android
 
-A native Android companion to Shadow Messenger, using the official Matrix Rust SDK Android bindings. This is a private development preview, not a published mobile release.
+A native Android companion to Shadow Messenger, using the official Matrix Rust SDK Android bindings. The Android beta is available from the Messenger Android release page.
 
 ## Install
 
 The preview APK supports Android 8.0 or later on ARM64 phones/tablets and x86-64 emulators. Transfer the complete APK to your device, open it, and allow installation from that source if Android asks. Developer mode and USB debugging are not needed for ordinary APK installation. Turn off that source's installation permission afterward if you do not use it.
 
-The preview is signed with the local Android development certificate. A stable production signing identity and upgrade path must be chosen before public release. Do not distribute test accounts or debug fixtures.
+Public APKs are non-debuggable release builds signed with the ShadowRealm-OS Android publisher certificate. Its SHA-256 fingerprint is `b875f70b1bbf6d94f8731e7b533dce5fe1873c2911c688c310178b264640df10`. Keep private signing files outside the repository. Android cannot update a differently signed private preview in place.
 
 ## Use
 
@@ -44,4 +44,10 @@ The native SDK identifies itself as Matrix Rust SDK commit `1278a0d747d772b387fd
 
 ## Licensing
 
-Application source uses the repository's MIT license. The Matrix bindings and their dependencies keep their upstream licenses. License texts are included in the app assets. Complete transitive native dependency notices remain a public-release prerequisite; no public-release claim is made for this development preview.
+Application source uses the repository's MIT license. The Matrix bindings and their dependencies keep their upstream licenses. License texts are included in the app assets. The APK includes dependency-notices.zip, containing the pinned native SDK and Rust standard-library lockfile inventories, attribution, license texts and Java dependency metadata. The Android release also supplies the notice ZIP and matching third-party source archives. The lockfile inventory includes optional and build dependencies conservatively.
+
+## Public release build
+
+Run `./gradlew :app:assembleRelease` without any QA certificate property. Sign `app/build/outputs/apk/release/app-release-unsigned.apk` with Android SDK `apksigner` using the existing publisher keystore, then run `apksigner verify --verbose --print-certs` on the output. Never commit the keystore or password. A QA certificate property is rejected for release tasks.
+
+Regenerate native notices with `collect-native-notices.py`, using the exact SDK Cargo.lock and the pinned Rust library Cargo.lock; dependency-provenance.json identifies the source revisions. Keep both notice inventories and their source archive hashes with the release.

@@ -1,5 +1,12 @@
 # Release notes
 
+## Companion apps (2026-12-02)
+
+- Add portable Windows downloads for Shadow Messenger and the nine-game Shadow Games collection.
+- Publish the native Android Messenger beta with publisher signing, bundled dependency notices, encrypted attachments, themes and text scaling.
+- Add platform download guides and current app screenshots across the project pages.
+- Keep the R5 installer and Linux APT packages unchanged.
+
 ## 2026.11 beta 1 - R5 (2026-11-30)
 
 - Publish the coordinated desktop 0.2.37, artwork 0.2.28, installer settings 0.2.9 and Messenger 0.1.3 package set.

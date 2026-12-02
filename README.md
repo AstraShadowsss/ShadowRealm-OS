@@ -27,6 +27,17 @@ The AMD64 ISO starts a live desktop so you can try it before installing. Open **
 - [Desktop, software and updates](docs/user-guide.md)
 - [Build from source](docs/build-guide.md)
 
+## Apps for other devices
+
+| App | Windows | Android |
+| --- | --- | --- |
+| **Shadow Messenger** | [Portable preview](https://github.com/AstraShadowsss/ShadowRealm-OS/releases/tag/messenger-windows-v0.1.3-beta1) | [Android beta](https://github.com/AstraShadowsss/ShadowRealm-OS/releases/tag/messenger-android-v0.1.0-beta1) |
+| **Shadow Games** | [Nine-game portable collection](https://github.com/AstraShadowsss/ShadowRealm-OS/releases/tag/shadow-games-windows-v1.0.0-beta1) | [Touch edition](https://github.com/AstraShadowsss/ShadowRealm-OS/releases/tag/shadow-games-android-v1.0.1) |
+
+[Messenger screenshots and setup](docs/messenger-downloads.md) · [Windows games guide](docs/shadow-games-windows.md) · [Android games guide](docs/shadow-games-android.md)
+
+Messenger uses your Matrix homeserver. Windows downloads include their runtimes; Android APKs install directly without developer mode. Each release provides its license information and checksums.
+
 ## Included
 
 - Custom application menu with categories, favorites and adjustable sizing; editable dock and desktop shortcuts.
