@@ -26,7 +26,6 @@ CASES = [
     "persistence::encrypted_message_integration::encrypted_message_reaches_sdk_timeline",
     "persistence::device_verification_integration::matching_numbers_verify_the_other_device",
     "worker::tests::incoming_verification_routes_through_account_worker",
-    "worker::tests::incoming_verification_routes_through_account_worker",
     "persistence::recovery_integration::recovery_key_restores_cross_signing_on_a_new_device",
 ]
 parser = argparse.ArgumentParser()
