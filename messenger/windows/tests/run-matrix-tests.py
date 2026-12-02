@@ -17,6 +17,7 @@ import urllib.error
 import uuid
 
 CASES = [
+    "windows_lifecycle_tests::main_close_exits_with_hidden_auxiliary_window",
     "appearance::tests::factory_palette_sheets_parse",
     "vault::tests::secret_service_round_trip",
     "persistence::matrix_integration::login_restore_and_sign_out",
@@ -24,6 +25,7 @@ CASES = [
     "conversations::tests::encrypted_creation_and_invitation_accept_decline",
     "persistence::encrypted_message_integration::encrypted_message_reaches_sdk_timeline",
     "persistence::device_verification_integration::matching_numbers_verify_the_other_device",
+    "worker::tests::incoming_verification_routes_through_account_worker",
     "worker::tests::incoming_verification_routes_through_account_worker",
     "persistence::recovery_integration::recovery_key_restores_cross_signing_on_a_new_device",
 ]

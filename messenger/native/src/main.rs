@@ -378,7 +378,7 @@ fn build(app:&gtk::Application){
     add_action(&window,"about",{let window=window.clone();let prefs=preferences.clone();let chat=chat.clone();move||{let parent=raise_target(&window,&prefs,&chat);about(&parent)}});
     add_action(&window,"sign-out",{let action=logout.clone();move||action()});
 
-    {let views=recovery_views.clone();window.connect_close_request(move|_|{if let Some(view)=views.borrow().as_ref(){if view.has_unsaved_key(){view.present();return glib::Propagation::Stop;}}glib::Propagation::Proceed});}
+    {let views=recovery_views.clone();#[cfg(windows)] let app=app.clone();window.connect_close_request(move|_|{if let Some(view)=views.borrow().as_ref(){if view.has_unsaved_key(){view.present();return glib::Propagation::Stop;}}#[cfg(windows)] app.quit();glib::Propagation::Proceed});}
     let commands_close=commands.clone();let updates_close=updates.clone();window.connect_destroy(move|_|{commands_close.close();updates_close.close();});
     window.present();
 
@@ -509,4 +509,28 @@ fn build(app:&gtk::Application){
             }
         }
     });
+}
+
+#[cfg(all(test,windows))]
+mod windows_lifecycle_tests{
+    use super::*;
+    #[test]
+    #[ignore="requires a Windows desktop and isolated test profile"]
+    fn main_close_exits_with_hidden_auxiliary_window(){
+        assert_eq!(std::env::var("SHADOW_MESSENGER_ISOLATED_KEYRING_TEST").as_deref(),Ok("1"));
+        let app=gtk::Application::builder().application_id("org.shadowrealm_os.Messenger.CloseTest")
+            .flags(gtk::gio::ApplicationFlags::NON_UNIQUE).build();
+        app.connect_activate(|app|{
+            build(app);
+            let hidden=gtk::ApplicationWindow::builder().application(app).title("Hidden test conversation").build();
+            hidden.set_visible(false);
+            let main=app.windows().into_iter().find(|w|w.widget_name()=="shadow-messenger-main").unwrap();
+            glib::idle_add_local_once(move||main.close());
+        });
+        let expired=Rc::new(Cell::new(false));let check=expired.clone();let timeout_app=app.clone();
+        let timeout=glib::timeout_add_local_once(std::time::Duration::from_secs(5),move||{check.set(true);timeout_app.quit();});
+        app.run_with_args(&["messenger-close-test"]);
+        if !expired.get(){timeout.remove();}
+        assert!(!expired.get(),"Hidden auxiliary windows must not keep Messenger running after its main window closes");
+    }
 }
