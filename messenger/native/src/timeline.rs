@@ -147,6 +147,7 @@ pub async fn download_attachment(client:&Client,source:matrix_sdk::ruma::events:
     let http=builder.build().map_err(|_|"Could not prepare a secure download.")?;
     let mut response=http.get(url).bearer_auth(client.access_token().ok_or("Sign in before downloading an attachment.")?).send().await
         .map_err(|_|"The attachment download could not start.")?.error_for_status().map_err(|_|"The homeserver rejected this attachment download.")?;
+    if !response.status().is_success(){return Err("The homeserver redirected the attachment. Nothing was saved; this download route is not supported yet.".into());}
     if !response.status().is_success(){return Err("The homeserver redirected this download. No file was saved.".into());}
     if response.content_length().is_some_and(|size|size>MAX_ATTACHMENT_BYTES as u64){return Err("This attachment exceeds the 25 MiB download limit.".into());}
     let mut bytes=Vec::new();

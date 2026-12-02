@@ -1,0 +1,13 @@
+{
+  "matrix_bindings": {
+    "module": "org.matrix.rustcomponents:sdk-android:26.11.17",
+    "bindings_tag": "sdk-v26.11.17",
+    "bindings_commit": "5a925fea7b594bca74797e6d875b7608e23bfa96",
+    "native_sdk_commit": "1278a0d747d772b387fd301afbf7ac788c3dfae8"
+  },
+  "rustls_android_verifier": {
+    "module": "org.rustls:rustls-platform-verifier:0.2.0",
+    "maven_archive_commit": "1aa691352a5e0c215210dfc9a3c2f2078639dc91"
+  },
+  "notice_status": "Top-level license texts are included. Complete transitive Rust dependency notices remain required before public release."
+}

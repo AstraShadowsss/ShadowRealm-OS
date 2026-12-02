@@ -1,0 +1,12 @@
+Shadow Messenger application code: MIT (LICENSE.txt).
+Matrix Rust SDK Android bindings 26.11.17: Apache-2.0.
+https://github.com/matrix-org/matrix-rust-components-kotlin
+https://github.com/matrix-org/matrix-rust-sdk
+Kotlin standard library and coroutines: Apache-2.0.
+AndroidX annotations: Apache-2.0.
+JNA 5.18.1: Apache-2.0 OR LGPL-2.1-or-later.
+
+Full transitive native dependency notices and corresponding-source inventory remain required before public distribution. This APK is a private development preview.
+
+Rustls platform verifier Android support 0.2.0: MIT OR Apache-2.0.
+https://github.com/rustls/rustls-platform-verifier

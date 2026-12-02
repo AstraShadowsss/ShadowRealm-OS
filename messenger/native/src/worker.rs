@@ -347,6 +347,13 @@ fn start_sync(account:Session,events:Sender<Event>,commands:Sender<Command>)->to
                 }
             }
         });let _handler_guard=client.event_handler_drop_guard(handle);
+        // Incoming SAS requests require a cached sending device. Load our
+        // device list before syncing instead of waiting for the Devices page.
+        if let Some(user)=client.user_id(){
+            if client.encryption().request_user_identity(user).await.is_err(){
+                let _=events.send(Event::Error("Device keys could not be refreshed. Open Devices & security and refresh before starting verification.".into())).await;
+            }
+        }
         let result=client.sync_with_callback(matrix_sdk::config::SyncSettings::default().timeout(std::time::Duration::from_secs(30)),move |_|{
             let account=account.clone();let updates=updates.clone();let synced=synced.clone();
             async move{
@@ -406,6 +413,12 @@ mod tests {
                 if peer.encryption().get_device(worker.user_id().unwrap(),worker.device_id().unwrap()).await.unwrap().is_some(){break;}
                 tokio::time::sleep(Duration::from_millis(100)).await;
             }
+            // The receiver must learn a newly logged-in peer through its own
+            // normal sync/key-query processing, without a test-side query.
+            loop{
+                if worker.encryption().get_device(peer.user_id().unwrap(),peer.device_id().unwrap()).await.unwrap().is_some(){break;}
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
             eprintln!("incoming worker stage: devices available");
 
             let mut cancelled=VerificationFlow::request(&peer,worker.user_id().unwrap(),worker.device_id().unwrap()).await.unwrap();
@@ -443,8 +456,14 @@ mod tests {
             commands.send(Command::ConfirmVerification(id.clone())).await.unwrap();outgoing.confirm_match().await.unwrap();
             loop{if state_for(&events,&id).await==State::Verified{break;}}
             while outgoing.refresh().await.unwrap()!=State::Verified{tokio::time::sleep(Duration::from_millis(50)).await;}
-            assert!(worker.encryption().get_device(peer.user_id().unwrap(),peer.device_id().unwrap()).await.unwrap().unwrap().is_verified());
-            assert!(peer.encryption().get_device(worker.user_id().unwrap(),worker.device_id().unwrap()).await.unwrap().unwrap().is_verified());
+            tokio::time::timeout(Duration::from_secs(10),async{
+                loop{
+                    let a=worker.encryption().get_device(peer.user_id().unwrap(),peer.device_id().unwrap()).await.unwrap().unwrap().is_verified();
+                    let b=peer.encryption().get_device(worker.user_id().unwrap(),worker.device_id().unwrap()).await.unwrap().unwrap().is_verified();
+                    if a&&b{break;}
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+            }).await.expect("Completed SAS must persist verified trust on both devices");
             eprintln!("incoming worker stage: both devices verified");
             commands.send(Command::Logout).await.unwrap();
             loop{match events.recv().await.unwrap(){Event::SignedOut=>break,Event::Error(message)=>panic!("Worker sign-out failed: {message}"),_=>{}}}
