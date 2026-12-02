@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+
+handler=/usr/local/share/shadowrealm/command-not-found.sh
+insults=/usr/local/share/shadowrealm/insults.txt
+bashrc=/etc/bash.bashrc
+
+test -s "$handler"
+test -s "$insults"
+test -f "$bashrc"
+
+chmod 0644 "$handler" "$insults"
+
+if ! grep -Fq '# ShadowRealm-OS command personality' "$bashrc"; then
+    cat >> "$bashrc" <<'LOADER'
+
+# ShadowRealm-OS command personality
+if [ -r /usr/local/share/shadowrealm/command-not-found.sh ]; then
+    . /usr/local/share/shadowrealm/command-not-found.sh
+fi
+LOADER
+fi
+
+echo "Installed ShadowRealm-OS command personality."
